@@ -9,9 +9,11 @@ inputs:
     description: "CMake configure preset to run."
     required: true
   vcpkg-commit:
-    description: "vcpkg baseline commit to pin."
+    description: >
+      vcpkg commit to pin. Keep in sync with the baseline in
+      vcpkg-configuration.json.
     required: false
-    default: "66c0373dc7fca549e5803087b9487edfe3aca0a1"
+    default: "9eec002df1cd109f8f104cd966a763daf9751489"
   attempts:
     description: "Number of configure attempts before giving up."
     required: false
