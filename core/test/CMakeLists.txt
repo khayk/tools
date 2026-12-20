@@ -13,6 +13,7 @@ set(UTILS_FILES
     utils/CryptoTest.cpp
     utils/DirsTest.cpp
     utils/FileTest.cpp
+    utils/FileAppenderTest.cpp
     utils/FmtExtTest.cpp
     utils/LogTest.cpp
     utils/MemoryMonitorTest.cpp

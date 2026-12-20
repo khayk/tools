@@ -7,6 +7,8 @@
 #include <SystemConfiguration/SystemConfiguration.h>
 #include <crt_externs.h> // _NSGetEnviron
 #include <pwd.h>
+#include <sys/resource.h>
+#include <sys/syslimits.h> // OPEN_MAX
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -97,6 +99,33 @@ Argv buildEnvp(const km::Env& env)
     return result;
 }
 
+// Upper bound for closeInheritedFds. Computed in the parent, as getrlimit is
+// not async-signal-safe. Capped at OPEN_MAX so an unlimited soft limit doesn't
+// turn the close loop into millions of syscalls.
+int fdLimit()
+{
+    rlimit rl {};
+    if (getrlimit(RLIMIT_NOFILE, &rl) != 0 ||
+        rl.rlim_cur > static_cast<rlim_t>(OPEN_MAX))
+    {
+        return OPEN_MAX;
+    }
+
+    return static_cast<int>(rl.rlim_cur);
+}
+
+// Runs in the child right before execve. Without it the child inherits every
+// fd lacking FD_CLOEXEC (macOS has no SOCK_CLOEXEC): the server's listening
+// socket, agent connections, log files. An orphaned child would then keep the
+// listening port bound after the server dies.
+void closeInheritedFds(const int limit)
+{
+    for (int fd = STDERR_FILENO + 1; fd < limit; ++fd)
+    {
+        close(fd);
+    }
+}
+
 // Double-fork so the grandchild is adopted by launchd (no zombie).
 bool forkAndExec(const fs::path& exec,
                  const km::Args& args,
@@ -104,6 +133,7 @@ bool forkAndExec(const fs::path& exec,
 {
     auto argv = buildArgv(exec, args);
     auto envp = buildEnvp(env);
+    const int limit = fdLimit();
 
     const pid_t child = fork();
     if (child < 0)
@@ -120,6 +150,7 @@ bool forkAndExec(const fs::path& exec,
             _exit(grandchild > 0 ? 0 : 1);
         }
 
+        closeInheritedFds(limit);
         execve(exec.c_str(), argv.ptrs.data(), envp.ptrs.data());
         _exit(1);
     }
@@ -153,6 +184,7 @@ bool interactiveLaunch(const fs::path& exec,
     const gid_t gid = pw->pw_gid;
     auto argv = buildArgv(exec, args);
     auto envp = buildEnvp(env);
+    const int limit = fdLimit();
 
     spdlog::trace("Executing command: {} as uid={}", exec.string(), uid);
 
@@ -176,6 +208,7 @@ bool interactiveLaunch(const fs::path& exec,
             _exit(1);
         }
 
+        closeInheritedFds(limit);
         execve(exec.c_str(), argv.ptrs.data(), envp.ptrs.data());
         _exit(1);
     }

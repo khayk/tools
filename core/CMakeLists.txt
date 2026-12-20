@@ -36,6 +36,7 @@ set(UTILS_FILES
     src/utils/Crypto.cpp
     src/utils/Dirs.cpp
     src/utils/File.cpp
+    src/utils/FileAppender.cpp
     src/utils/FileDetail.h
     src/utils/Log.cpp
     src/utils/MemoryMonitor.cpp

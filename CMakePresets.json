@@ -22,6 +22,16 @@
             }
         },
         {
+            "name": "vcpkg-profile",
+            "displayName": "ninja-profile (optimized + debug symbols)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/profile",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+            }
+        },
+        {
             "name": "vcpkg-gcc15-debug",
             "displayName": "ninja-debug (gcc-15)",
             "generator": "Ninja",
@@ -90,6 +100,11 @@
         {
             "name": "vcpkg-release",
             "configurePreset": "vcpkg-release",
+            "jobs": 12
+        },
+        {
+            "name": "vcpkg-profile",
+            "configurePreset": "vcpkg-profile",
             "jobs": 12
         },
         {

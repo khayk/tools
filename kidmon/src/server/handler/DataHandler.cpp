@@ -5,7 +5,6 @@
 #include <core/utils/Sys.h>
 
 #include <nlohmann/json.hpp>
-#include <stdexcept>
 #include <spdlog/spdlog.h>
 
 namespace km {

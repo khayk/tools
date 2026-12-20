@@ -3,6 +3,7 @@
 #include <kidmon/data/Constants.h>
 
 #include <core/utils/File.h>
+#include <core/utils/FileAppender.h>
 #include <core/utils/Str.h>
 #include <core/utils/FmtExt.h>
 #include <core/utils/Number.h>
@@ -262,6 +263,8 @@ bool queryRawDataDir(const Filter& filter,
 class FileSystemRepository::Impl
 {
     Dirs dirs_;
+    // Flushes every line, so readers (e.g. kidmon-reports) never lag behind
+    file::Appender rawAppender_;
 
 public:
     explicit Impl(fs::path reportsDir)
@@ -292,7 +295,7 @@ public:
 
         nlohmann::ordered_json js;
         toJson(entry, js, false);
-        file::append(rawFile, js.dump().append(1, '\n'));
+        rawAppender_.append(rawFile, js.dump().append(1, '\n'));
     }
 
     void queryUsers(const UserCb& cb) const

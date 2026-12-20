@@ -5,6 +5,7 @@ set(TEST_SRCS
    common/UtilsTest.cpp
    data/MessagesTest.cpp
    os/ApiTest.cpp
+   os/ProcessLauncherTest.cpp
    repo/AsyncRepositoryTest.cpp
    repo/CountingRepositoryTest.cpp
    repo/FileSystemRepositoryTest.cpp

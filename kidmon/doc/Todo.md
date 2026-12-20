@@ -1,5 +1,6 @@
 # Todo
 
+* Analyze cpu usage of kidmon-app as a server, it seems too much
 * Troubleshoot why the kidmon-reports workings so slow (a small amount of data is processed during ~300ms)
 * Each run of the server/agent needs to create it's own log file, with unique name and an intuitive pattern.
 * Probably agent logs better to live in `logs/agent` folder and servers logs in `logs/server`. The same thing for kidmon reports: `logs/reports`.
