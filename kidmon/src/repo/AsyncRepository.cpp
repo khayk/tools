@@ -1,5 +1,7 @@
 #include <kidmon/repo/AsyncRepository.h>
 
+#include <core/utils/Thread.h>
+
 #include <spdlog/spdlog.h>
 
 namespace km {
@@ -17,6 +19,7 @@ constexpr std::size_t BACKLOG_WARN_THRESHOLD = 1024;
 AsyncRepository::AsyncRepository(IRepository& inner)
     : inner_(inner)
     , worker_([this] {
+        core::setCurrentThreadName("kidmon-repo");
         run();
     })
 {

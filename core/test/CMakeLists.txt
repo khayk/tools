@@ -24,6 +24,7 @@ set(UTILS_FILES
     utils/StopWatchTest.cpp
     utils/StrTest.cpp
     utils/SysTest.cpp
+    utils/ThreadTest.cpp
     utils/ThrowTest.cpp
 )
 

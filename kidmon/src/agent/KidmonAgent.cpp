@@ -13,6 +13,7 @@
 #include <core/network/TcpCommunicator.h>
 #include <core/utils/Sys.h>
 #include <core/utils/StopWatch.h>
+#include <core/utils/Thread.h>
 
 #include <nlohmann/json.hpp>
 #include <boost/asio.hpp>
@@ -545,6 +546,8 @@ public:
     void run()
     {
         using namespace std::chrono_literals;
+
+        core::setCurrentThreadName("kidmon-agent");
 
         // Set to never expire
         timer_.expires_at(time_point::max());

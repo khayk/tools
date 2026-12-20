@@ -45,6 +45,7 @@ set(UTILS_FILES
     src/utils/ScopedLog.cpp
     src/utils/Str.cpp
     src/utils/Sys.cpp
+    src/utils/Thread.cpp
     src/utils/Throw.cpp
 )
 

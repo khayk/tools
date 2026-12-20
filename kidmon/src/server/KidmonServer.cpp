@@ -17,6 +17,7 @@
 #include <core/utils/Sys.h>
 #include <core/utils/FmtExt.h>
 #include <core/utils/StopWatch.h>
+#include <core/utils/Thread.h>
 
 #include <spdlog/spdlog.h>
 #include <boost/asio.hpp>
@@ -222,6 +223,8 @@ public:
 
     void run()
     {
+        core::setCurrentThreadName("kidmon-server");
+
         // Set to never expire
         timer_.expires_at(time_point::max());
         healthCheck();

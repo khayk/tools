@@ -1,8 +1,11 @@
 #pragma once
 
+#include <core/utils/Thread.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -68,7 +71,10 @@ void parallelFor(std::size_t count, Fn fn, unsigned threads = 0)
     // Spawn threads-1 helpers and run one share on the calling thread.
     for (unsigned t = 1; t < threads; ++t)
     {
-        workers.emplace_back(worker);
+        workers.emplace_back([&worker, t] {
+            setCurrentThreadName("parallel-" + std::to_string(t));
+            worker();
+        });
     }
     worker();
 
