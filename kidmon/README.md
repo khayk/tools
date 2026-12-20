@@ -141,7 +141,7 @@ bundle id are configurable via the `KIDMON_CODESIGN_IDENTITY` and
 ### 2. Install as a launchd service
 
 ```bash
-./scripts/install-kidmon-macos.sh <path-to>/kidmon-app.app agent [--token <token>]
+./scripts/install-kidmon-macos.sh <path-to>/kidmon-app.app agent [--log-level <level>]
 ./scripts/uninstall-kidmon-macos.sh agent          # to remove
 ```
 

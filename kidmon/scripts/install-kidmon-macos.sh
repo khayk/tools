@@ -2,8 +2,7 @@
 set -euo pipefail
 
 # ---------------------------------------------------------------------------
-# install-kidmon.sh  <binary-path>  <agent|daemon>  [--token <token>]
-#                    [--log-level <level>]
+# install-kidmon.sh  <binary-path>  <agent|daemon>  [--log-level <level>]
 #
 #   agent   → ~/Library/LaunchAgents/   (runs as current user, stops on logout)
 #   daemon  → /Library/LaunchDaemons/   (runs as root, survives logout, needs sudo)
@@ -11,18 +10,16 @@ set -euo pipefail
 
 LABEL="com.kidmon.server"
 PLIST_NAME="${LABEL}.plist"
-TOKEN=""
 LOG_LEVEL="info"
 
 # ---- argument parsing ------------------------------------------------------
 
 usage() {
-    echo "Usage: $0 <binary-path> <agent|daemon> [--token <value>] [--log-level <level>]"
+    echo "Usage: $0 <binary-path> <agent|daemon> [--log-level <level>]"
     echo ""
     echo "  binary-path   Absolute path to the kidmon-app binary"
     echo "  agent         Install as a per-user LaunchAgent"
     echo "  daemon        Install as a system LaunchDaemon (requires sudo)"
-    echo "  --token       Authorization token passed to kidmon (optional)"
     echo "  --log-level   trace|debug|info|warn|error|critical|off (default: info)"
     exit 1
 }
@@ -35,11 +32,6 @@ shift 2
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --token)
-            [[ $# -lt 2 ]] && { echo "error: --token requires a value"; exit 1; }
-            TOKEN="$2"
-            shift 2
-            ;;
         --log-level)
             [[ $# -lt 2 ]] && { echo "error: --log-level requires a value"; exit 1; }
             LOG_LEVEL="$2"
@@ -103,10 +95,6 @@ build_program_arguments() {
     echo "        <string>${BINARY_PATH}</string>"
     echo "        <string>--log-level</string>"
     echo "        <string>${LOG_LEVEL}</string>"
-    if [[ -n "$TOKEN" ]]; then
-        echo "        <string>--token</string>"
-        echo "        <string>${TOKEN}</string>"
-    fi
     echo "    </array>"
 }
 
