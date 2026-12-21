@@ -10,7 +10,7 @@
 #include <thread>
 
 #ifdef __APPLE__
-    #include <fcntl.h>
+    #include <array>
     #include <pwd.h>
     #include <unistd.h>
 
@@ -28,8 +28,10 @@ TEST(ProcessLauncherTest, ChildDoesNotInheritDescriptors)
     core::file::TempDir dir("kdmn-tst");
 
     // An open descriptor without FD_CLOEXEC, like the server's listening socket
-    const int fd = ::open("/dev/null", O_RDONLY);
-    ASSERT_GE(fd, 0);
+    std::array<int, 2> pipeFds {};
+    ASSERT_EQ(0, ::pipe(pipeFds.data()));
+    ::close(pipeFds[1]);
+    const int fd = pipeFds[0];
 
     // The child creates "leaked" if it can see that descriptor, then "done"
     const auto script =
