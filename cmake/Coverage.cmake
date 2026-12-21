@@ -48,7 +48,7 @@ function(CleanCoverage target)
 	if(TOOLS_COVERAGE)
       add_custom_command(TARGET ${target} PRE_BUILD COMMAND
                         find ${CMAKE_BINARY_DIR} -type f
-                        -name '*.gcda' -exec cmake -E rm {} +)
+                        -name '*.gcda' -exec cmake -E rm -f {} +)
 	endif()
 endfunction()
 
