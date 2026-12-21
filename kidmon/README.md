@@ -183,6 +183,50 @@ Log files are written next to the data directory:
 - Server: `kidmon-server-YYYY-MM-DD.log`
 - Agent: `kidmon-agent-<username>-YYYY-MM-DD.log`
 
+## Profiling (macOS)
+
+Profile an optimized build with debug symbols (`vcpkg-profile` preset,
+`RelWithDebInfo`) using [samply](https://github.com/mstange/samply), which opens
+the result in the Firefox Profiler. A Debug build would inflate C++ costs such as
+JSON parsing.
+
+```bash
+# 1. Build the profile binary
+cmake --preset vcpkg-profile
+cmake --build --preset vcpkg-profile --target kidmon-app
+
+# 2. Stop the installed service and its agent (one server only, port 51097)
+launchctl bootout gui/$(id -u)/com.kidmon.server
+pkill -f -- "kidmon-app --agent"
+
+# 3. Record for a few minutes, then press Ctrl+C
+samply record --save-only -o kidmon-server.samply.json.gz -- \
+  "$PWD/build/profile/kidmon/kidmon-app.app/Contents/MacOS/kidmon-app" --log-level info
+
+# 4. The spawned agent outlives the server, so stop it too
+pkill -f -- "kidmon-app --agent"
+
+# 5. Restore the service
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.kidmon.server.plist
+
+# 6. Open the profile
+samply load kidmon-server.samply.json.gz
+```
+
+samply follows child processes, so the profile contains both the server and the
+agent it spawns. A freshly built binary may lack Screen Recording permission;
+its agent then sends entries without window titles.
+
+To profile the running service without stopping it, run `samply setup` once
+(it signs samply so it may attach to processes), then:
+
+```bash
+samply record --save-only -o kidmon-server.samply.json.gz \
+  -p $(pgrep -f "kidmon-app --log-level")
+```
+
+This profiles whichever build the service runs.
+
 ## Idle detection
 
 A child often leaves a window in the foreground while away from the keyboard. To
