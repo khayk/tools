@@ -78,7 +78,7 @@ endif()
 # set(SPDLOG_COMPILED_LIB true)
 find_package(OpenSSL REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
-find_package(Boost CONFIG REQUIRED COMPONENTS iostreams)
+find_package(Boost CONFIG REQUIRED COMPONENTS asio)
 
 if(Boost_FOUND)
     message("Boost include         : ${Boost_INCLUDE_DIRS}")
@@ -103,7 +103,7 @@ target_include_directories(${PROJECT_LIB}
 target_link_libraries(${PROJECT_LIB} PUBLIC
     OpenSSL::Crypto
     spdlog::spdlog
-    Boost::iostreams
+    Boost::asio
 )
 
 if(WIN32)
