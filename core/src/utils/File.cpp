@@ -6,8 +6,7 @@
 #include <core/utils/FmtExt.h>
 #include <core/utils/Number.h>
 
-#include <boost/iostreams/device/mapped_file.hpp>
-
+#include <algorithm>
 #include <format>
 #include <filesystem>
 #include <fstream>
@@ -126,18 +125,18 @@ bool read(const fs::path& file, std::string& data, std::error_code& ec)
 
 void readLines(const fs::path& file, const LineCb& cb)
 {
-    // boost::iostreams::mapped_file throws an exception when attempting to open an
-    // empty file in read-only mode
-    if (fs::exists(file) && fs::is_empty(file))
+    // A plain read, not a memory map: on Windows boost's mapped_file denies other
+    // writers, so a file that is being appended to could not be read.
+    std::string data;
+    std::error_code ec;
+    if (!read(file, data, ec))
     {
-        return;
+        throw std::system_error(ec, std::format("Unable to read: {}", file));
     }
 
     std::string line;
-    boost::iostreams::mapped_file mmap(file.string(),
-                                       boost::iostreams::mapped_file::readonly);
-    const auto* f = mmap.const_data();
-    const auto* e = f + mmap.size();
+    const auto* f = data.data();
+    const auto* e = f + data.size();
 
     while (f && f != e)
     {
