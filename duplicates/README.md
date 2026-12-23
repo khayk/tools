@@ -52,7 +52,7 @@ dirs_to_keep_from = [
     "/path/to/photos"
 ]
 
-# Automatically delete duplicates found entirely within these paths
+# Automatically delete files in these paths when another copy exists elsewhere
 dirs_to_delete_from = [
     "/path/to/backup"
 ]
@@ -118,7 +118,7 @@ duplicates \
 ## Deletion behaviour
 
 - **`dirs_to_keep_from`** / `--keep-path`: if a duplicate group has exactly one file matching a keep path, the rest are deleted automatically.
-- **`dirs_to_delete_from`** / `--delete-path`: if all files in a duplicate group are inside a delete path, deletion is confirmed interactively.
+- **`dirs_to_delete_from`** / `--delete-path`: files inside a delete path are deleted automatically, as long as the group also has a file outside those paths. If all of them are inside, this rule deletes nothing and the other rules decide.
 - If neither rule matches but the files are named as copies of one another, such as
   `photo.jpg`, `photo (1).jpg` and `photo_copy.jpg`, the one with the shortest name is
   kept and the rest are deleted **without asking**.
