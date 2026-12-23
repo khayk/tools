@@ -86,6 +86,11 @@ WindowPtr ApiImpl::foregroundWindow()
         rawList,
         CFRelease);
 
+    // In full screen, the frontmost window can be an untitled title bar strip that
+    // covers the real one. Prefer the app's next titled window in that case.
+    WindowPtr untitledFront;
+    int32_t frontPid = 0;
+
     const CFIndex count = CFArrayGetCount(rawList);
     for (CFIndex i = 0; i < count; ++i)
     {
@@ -113,6 +118,10 @@ WindowPtr ApiImpl::foregroundWindow()
         }
         int32_t pid = 0;
         CFNumberGetValue(pidNum, kCFNumberSInt32Type, &pid);
+        if (untitledFront && pid != frontPid)
+        {
+            continue;
+        }
 
         uint32_t windowId = kCGNullWindowID;
         if (const auto* n =
@@ -126,6 +135,12 @@ WindowPtr ApiImpl::foregroundWindow()
                 static_cast<CFStringRef>(CFDictionaryGetValue(info, kCGWindowName)))
         {
             title = cfStringToString(t);
+        }
+
+        const bool untitled = title.empty();
+        if (untitledFront && untitled)
+        {
+            continue;
         }
 
         std::string ownerName;
@@ -149,14 +164,21 @@ WindowPtr ApiImpl::foregroundWindow()
         km::Dimensions dims(static_cast<uint32_t>(cgRect.size.width),
                             static_cast<uint32_t>(cgRect.size.height));
 
-        return std::make_unique<WindowImpl>(windowId,
-                                            static_cast<pid_t>(pid),
-                                            std::move(title),
-                                            std::move(ownerName),
-                                            km::Rect(origin, dims));
+        auto window = std::make_unique<WindowImpl>(windowId,
+                                                   static_cast<pid_t>(pid),
+                                                   std::move(title),
+                                                   std::move(ownerName),
+                                                   km::Rect(origin, dims));
+        if (!untitled)
+        {
+            return window;
+        }
+
+        untitledFront = std::move(window);
+        frontPid = pid;
     }
 
-    return {};
+    return untitledFront;
 }
 
 ProcessLauncherPtr ApiImpl::createProcessLauncher()
