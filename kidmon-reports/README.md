@@ -2,6 +2,25 @@
 
 Query tool for activity data collected by [kidmon](../kidmon/README.md). Filters entries by user, time range, process name, and window title, then displays a ranked summary of time spent.
 
+## How it works
+
+```mermaid
+flowchart TD
+    source[("Source repository<br/>reports folder or SQLite")] --> cmd{"Command"}
+    cmd -- "--list" --> users["Print the users"]
+    cmd -- "--migrate-to" --> target[("Target repository")]
+    cmd -- "--user" --> time["Read the user's entries<br/>in the time range"]
+    time --> excl{"Matches an<br/>exclude filter?"}
+    excl -- yes --> skip["Skip"]
+    excl -- no --> incl{"Matches the process<br/>and title filters?"}
+    incl -- no --> skip
+    incl -- yes --> aggr["Add up durations by<br/>process name → path → title"]
+    aggr --> top["Keep the --top entries per level"]
+    top --> out["Print the report"]
+```
+
+Without a time option, the report covers today.
+
 ## Usage
 
 ```

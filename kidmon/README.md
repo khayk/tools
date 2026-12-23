@@ -4,14 +4,25 @@ Distributed process and window activity monitor. A single binary that runs as ei
 
 ## Architecture
 
-```
-[Agent]  ── TCP:51097 ──►  [Server]
-  │                          │. │
-  │  auth + heartbeat        |  |
-  └───────────────────────────. │ persists entries
-    window/process data         │
-                                ▼
-                           FileSystemRepository
+```mermaid
+flowchart TD
+    subgraph agent ["Agent process"]
+        api["OS API<br/>window, idle time, display"] --> ka["KidmonAgent<br/>samples every 2s"]
+    end
+    subgraph server ["Server process"]
+        health["Health check<br/>every 2s"]
+        conn["AgentConnection"] --> auth["AuthorizationHandler<br/>checks the token"]
+        conn --> data["DataHandler"]
+        data --> async["AsyncRepository<br/>writes on a worker thread"]
+        async --> multi["MultiRepository<br/>writes to both"]
+        multi --> fsr["FileSystemRepository"]
+        multi --> sql["SqliteRepository"]
+    end
+    health -. "spawns with KIDMON_TOKEN" .-> api
+    ka -- "TCP 127.0.0.1:51097" --> conn
+    fsr --> reports[("reports/")]
+    sql --> db[("kidmon.db")]
+    reports --> tool["kidmon-reports"]
 ```
 
 - The **server** listens on port 51097, spawns an agent process, and persists incoming activity data to disk. The port and the sampling/timeout intervals are defined once in [`Defaults.h`](include/kidmon/common/Defaults.h) (`km::defaults`); the `51097` here mirrors that constant.
@@ -282,6 +293,34 @@ cannot drift.
 
 // Server → Agent
 {"status": 0, "error": "", "answer": {}}
+```
+
+A typical session, from spawning the agent to respawning it:
+
+```mermaid
+sequenceDiagram
+    participant S as Server
+    participant A as Agent
+    S->>A: spawn with KIDMON_TOKEN
+    A->>S: connect to 127.0.0.1:51097
+    A->>S: auth (username, token)
+    alt wrong token or agent already connected
+        S-->>A: status 1, error
+        Note over S: Close the connection
+    else accepted
+        S-->>A: status 0, authorized
+        loop every 2s
+            alt user is active
+                A->>S: data (window, process, duration)
+                Note over S: Queue for storage
+            else user is away
+                A->>S: heartbeat
+            end
+            S-->>A: status 0
+        end
+    end
+    Note over S,A: Once the connection is lost, the agent exits
+    S->>A: next health check spawns a new agent
 ```
 
 `up_time_ms` is the agent's process uptime; `last_activity_time_ms` is the epoch

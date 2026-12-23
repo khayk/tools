@@ -9,6 +9,24 @@ Command-line tool that scans directories for duplicate files, identified by SHA-
 3. For each duplicate group, decides what to delete based on configured keep/delete path rules.
 4. If no automatic rule applies, prompts interactively.
 
+```mermaid
+flowchart TD
+    scan["Scan directories"] --> size["Group by size<br/>drop unique sizes"]
+    scan -.-> all[("all.txt")]
+    size --> prefix["Hash the first 16 KiB<br/>drop unique hashes"]
+    prefix --> full["Hash the full file (SHA-256)<br/>drop unique hashes"]
+    full --> links["Collapse hard links<br/>to the same file"]
+    links --> groups["Duplicate groups<br/>largest files first"]
+    groups -.-> dup[("duplicates.txt")]
+    groups --> decide["Decide what to delete<br/>in each group"]
+    decide -- "normal run" --> backup["Move to the backup directory<br/>and record in the journal"]
+    decide -- "--dry-run" --> dry["Only log what would be deleted"]
+    backup -. "--restore" .-> restore["Move back to<br/>the original path"]
+```
+
+Each step only looks at files that survived the previous one, so files with
+no duplicate are rarely read in full.
+
 Files outside the configured size range are skipped. Deleted files are moved to a backup cache directory before removal, not permanently erased immediately.
 
 ## Configuration
@@ -101,8 +119,30 @@ duplicates \
 
 - **`dirs_to_keep_from`** / `--keep-path`: if a duplicate group has exactly one file matching a keep path, the rest are deleted automatically.
 - **`dirs_to_delete_from`** / `--delete-path`: if all files in a duplicate group are inside a delete path, deletion is confirmed interactively.
-- If neither rule matches, the tool prompts for each group.
+- If neither rule matches but the files are named as copies of one another, such as
+  `photo.jpg`, `photo (1).jpg` and `photo_copy.jpg`, the one with the shortest name is
+  kept and the rest are deleted **without asking**.
+- Otherwise, the tool prompts for each group.
 - `--dry-run` logs what *would* be deleted without touching anything.
+
+How each duplicate group is resolved:
+
+```mermaid
+flowchart TD
+    start(["Duplicate group"]) --> ignored["Leave out ignored files"]
+    ignored --> allDel{"Are all files in<br/>delete paths?"}
+    allDel -- yes --> more
+    allDel -- no --> auto["Delete the files<br/>in delete paths"] --> more{"More than one<br/>file left?"}
+    more -- no --> done(["Next group"])
+    more -- yes --> keep{"Is exactly one file<br/>in a keep path?"}
+    keep -- yes --> keepOne["Keep it, delete the rest"] --> done
+    keep -- no --> names{"Are the others named as copies?<br/>name (1), name_copy"}
+    names -- yes --> keepShort["Keep the shortest name,<br/>delete the rest"] --> done
+    names -- no --> ask{"Ask the user"}
+    ask -- "pick a number" --> keepPick["Keep that file,<br/>delete the rest"] --> done
+    ask -- ignore --> ign["Remember the files as ignored"] --> done
+    ask -- quit --> stop(["Stop"])
+```
 
 ## Restoring deleted files
 
