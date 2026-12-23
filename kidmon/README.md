@@ -33,10 +33,10 @@ kidmon
 Starts the server. It will spawn an agent process in the background automatically.
 
 ```bash
-kidmon --passive
+KIDMON_TOKEN=<auth-token> kidmon --passive
 ```
 
-Starts the server without spawning an agent. Useful when you want to manage the agent lifecycle manually.
+Starts the server without spawning an agent. Useful when you want to manage the agent lifecycle manually. The token is required: the server refuses to start in passive mode without one.
 
 ### Agent (standalone)
 
@@ -56,7 +56,7 @@ An explicit `--token` takes precedence when both are present.
 |---|---|---|
 | `-a, --agent` | `false` | Run as agent instead of server |
 | `-t, --token <string>` | `""` | Authorization token. Falls back to `$KIDMON_TOKEN` when omitted |
-| `-p, --passive` | `false` | Start server without spawning an agent |
+| `-p, --passive` | `false` | Start server without spawning an agent (requires a token) |
 
 ### Authorization token
 
@@ -70,7 +70,8 @@ process list (`ps`, Task Manager, `/proc/<pid>/cmdline`), where it would
 otherwise be readable by other users on the machine. The agent reads
 `KIDMON_TOKEN` once and clears it from its own environment immediately.
 
-For manual runs you can still pass the token explicitly:
+A passive server reads `KIDMON_TOKEN` the same way. For manual runs you can still
+pass the token explicitly:
 
 ```bash
 # equivalent ways to give the agent its token

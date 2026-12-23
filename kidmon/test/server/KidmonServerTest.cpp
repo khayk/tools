@@ -12,6 +12,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 using namespace km;
 using namespace km::test;
@@ -218,4 +219,14 @@ TEST(KidmonServerTest, RejectsAgentWithInvalidToken)
     // Force-close and drain now, while agent is still alive, instead of
     // leaving it for ioc's destructor. See closeConnections() for why.
     closeConnections(ioc, {agent.conn});
+}
+
+TEST(KidmonServerTest, PassiveModeRequiresToken)
+{
+    const core::file::TempDir dir("kdmn-srv-tst");
+    KidmonServer::Config cfg(dir.path());
+    cfg.listenPort = 51'133;
+    cfg.spawnAgent = false;
+
+    EXPECT_THROW(KidmonServer {cfg}, std::invalid_argument);
 }

@@ -15,6 +15,7 @@ set(TEST_SRCS
    repo/RepositoryMigratorTest.cpp
    repo/SqliteRepositoryTest.cpp
    server/AgentManagerTest.cpp
+   server/AuthorizationHandlerTest.cpp
    server/KidmonServerTest.cpp
 )
 

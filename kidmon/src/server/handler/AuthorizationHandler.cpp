@@ -57,8 +57,11 @@ bool AuthorizationHandler::handle(const nlohmann::json& payload,
     {
         error.assign("Invalid authorization token");
     }
+    else
+    {
+        get(jsMsg, "username", username_);
+    }
 
-    get(jsMsg, "username", username_);
     answer["authorized"] = error.empty();
 
     return true;

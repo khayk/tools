@@ -139,26 +139,23 @@ int main(int argc, char* argv[])
         std::shared_ptr<Runnable> app;
         const bool isInteractive = core::sys::isUserInteractive();
 
+        // The server delivers the token to the agent via the environment so it is not
+        // exposed on the command line. An explicit --token takes precedence.
+        const std::string envToken =
+            readAndClearEnv(std::string(constants::ENV_AUTH_TOKEN).c_str());
+        const std::string& authToken = token.empty() ? envToken : token;
+
         if (agentMode)
         {
             KidmonAgent::Config conf;
-            conf.authToken = token;
-
-            // The server delivers the token out of band via the environment so
-            // it is not exposed on the agent's command line. An explicit
-            // --token (manual runs) takes precedence when provided.
-            if (conf.authToken.empty())
-            {
-                conf.authToken =
-                    readAndClearEnv(std::string(constants::ENV_AUTH_TOKEN).c_str());
-            }
+            conf.authToken = authToken;
 
             app = std::make_shared<KidmonAgent>(conf);
         }
         else
         {
             KidmonServer::Config conf(appConf.appDataDir);
-            conf.authToken = token;
+            conf.authToken = authToken;
             conf.spawnAgent = !result["passive"].as<bool>();
             conf.agentLogLevel = logLevel;
 

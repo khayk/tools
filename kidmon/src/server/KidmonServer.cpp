@@ -24,6 +24,7 @@
 #include <nlohmann/json.hpp>
 
 #include <optional>
+#include <stdexcept>
 
 namespace net = boost::asio;
 
@@ -306,8 +307,15 @@ KidmonServer::Config::Config(const fs::path& appDataDir)
 }
 
 KidmonServer::KidmonServer(const Config& cfg)
-    : impl_(std::make_unique<Impl>(cfg))
 {
+    // A spawned agent gets a generated token. Without spawning, an empty token
+    // would authorize any local client that sends an empty one.
+    if (!cfg.spawnAgent && cfg.authToken.empty())
+    {
+        throw std::invalid_argument("Passive mode requires an authorization token");
+    }
+
+    impl_ = std::make_unique<Impl>(cfg);
 }
 
 KidmonServer::~KidmonServer()
