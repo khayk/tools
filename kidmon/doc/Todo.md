@@ -1,13 +1,6 @@
 # Todo
 
-* Analyze cpu usage of kidmon-app as a server, it seems too much
-* Troubleshoot why the kidmon-reports workings so slow (a small amount of data is processed during ~300ms)
-* Each run of the server/agent needs to create it's own log file, with unique name and an intuitive pattern.
-* Probably agent logs better to live in `logs/agent` folder and servers logs in `logs/server`. The same thing for kidmon reports: `logs/reports`.
-* Unit test for kidmon before I start adding more functionality
-* Statistics about number of messages or any relevant info, at the end of app or periodically
 * Way to communicate with server, to tell her display stats
-* Create new log file for each run
 
 ## Open Issues
 
@@ -26,6 +19,12 @@ cmake --build build/profiling --target kidmon-reports-app -j8
 
 ## Done
 
+* Analyze cpu usage of kidmon-app as a server, it seems too much
+* Troubleshoot why the kidmon-reports workings so slow (a small amount of data is processed during ~300ms)
+* Each run of the server/agent needs to create it's own log file, with unique name and an intuitive pattern.
+* Probably agent logs better to live in `logs/agent` folder and servers logs in `logs/server`. The same thing for kidmon reports: `logs/reports`.
+* Unit test for kidmon before I start adding more functionality
+* Statistics about number of messages or any relevant info, at the end of app or periodically
 * Invalid json causes server to stop
     * Consider catching exception in the services, as an invalid json which causes an exception eventually stops the server
     * It happened when I have run tests while server is running

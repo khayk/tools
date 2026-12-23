@@ -6,6 +6,10 @@
 #include <spdlog/sinks/ostream_sink.h>
 #include <spdlog/sinks/stdout_color_sinks.h>
 
+#include <algorithm>
+#include <format>
+#include <vector>
+
 namespace core::utl {
 
 fs::path makeLogFilename(std::string_view appName)
@@ -57,6 +61,37 @@ void configureLogger(const fs::path& logsDir,
     logger->set_level(logLevel);
     spdlog::set_default_logger(logger);
     spdlog::flush_every(std::chrono::seconds(10));
+}
+
+void removeOldLogs(const fs::path& logsDir, std::string_view appName, size_t keep)
+{
+    const auto prefix = std::format("{}_", appName);
+    std::vector<fs::path> logs;
+    std::error_code ec;
+
+    for (fs::directory_iterator it(logsDir, ec), end; !ec && it != end;
+         it.increment(ec))
+    {
+        const auto& path = it->path();
+        if (path.extension() == ".log" &&
+            file::path2s(path.filename()).starts_with(prefix))
+        {
+            logs.push_back(path);
+        }
+    }
+
+    // The timestamp in the name makes the lexicographic order chronological
+    std::ranges::sort(logs, std::ranges::greater {});
+
+    for (size_t i = keep; i < logs.size(); ++i)
+    {
+        if (!fs::remove(logs[i], ec) && ec)
+        {
+            spdlog::warn("Unable to remove old log '{}': {}",
+                         file::path2s(logs[i]),
+                         ec.message());
+        }
+    }
 }
 
 void logBuildInfo(std::string_view version,

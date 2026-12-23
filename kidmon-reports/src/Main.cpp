@@ -2,6 +2,7 @@
 #include "QueryBuilder.h"
 #include "QueryVisualizer.h"
 
+#include <kidmon/common/Defaults.h>
 #include <kidmon/common/Utils.h>
 #include <kidmon/config/Config.h>
 #include <kidmon/repo/RepositoryFactory.h>
@@ -119,12 +120,15 @@ int main(int argc, char* argv[])
         auto opts = makeOptions();
 
         AppConfig conf;
-        conf.logFilename = "kidmon-reports.log";
+        const std::string logName = "reports";
+        conf.logsDir /= logName;
+        conf.logFilename = core::utl::makeLogFilename(logName);
         // Console logs go to stderr, keeping stdout for the program's output
         core::utl::configureLogger(conf.logsDir,
                                    conf.logFilename,
                                    spdlog::level::trace,
                                    core::utl::ConsoleStream::Stderr);
+        core::utl::removeOldLogs(conf.logsDir, logName, defaults::MAX_LOG_FILES);
         appLog.emplace("",
                        spdlog::level::info,
                        std::format("{:-^80s}", "> START <"),

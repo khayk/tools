@@ -355,9 +355,9 @@ class KidmonAgent::Impl
             // Initiate authorization
             nlohmann::ordered_json js;
             msgs::buildAuthMsg(cfg_.authToken, username_, js);
-            const auto authMsg = js.dump();
-            spdlog::debug("Sending auth message: {}", authMsg);
-            comm_->sendAsync(authMsg);
+            // Never log the message itself, it contains the token
+            spdlog::debug("Sending auth message for user: {}", username_);
+            comm_->sendAsync(js.dump());
         });
 
         tcpClient_.onError([this](const ErrorCode& ec) {

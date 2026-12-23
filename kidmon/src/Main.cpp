@@ -4,7 +4,7 @@
 #include <kidmon/data/Constants.h>
 #include <core/app/Console.h>
 #include <core/app/Service.h>
-#include <kidmon/common/Utils.h>
+#include <kidmon/common/Defaults.h>
 #include <BuildInfo.h>
 
 #include <core/utils/Str.h>
@@ -28,31 +28,9 @@ using core::Service;
 
 namespace {
 
-void constructAttribs(const bool agent, std::wstring& uniqueName, fs::path& logFile)
+std::wstring makeUniqueName(const bool agent)
 {
-    uniqueName = L"kmuid";
-    logFile = "kidmon";
-
-    if (agent)
-    {
-        uniqueName.append(L"-agent-" + core::sys::activeUserName());
-        logFile.concat("-agent");
-    }
-    else
-    {
-        uniqueName.append(L"-server");
-        logFile.concat("-server");
-    }
-
-    std::time_t t = std::time(nullptr);
-    std::tm now = utl::timet2tm(t);
-    const auto date = std::format("-{}-{:02}-{:02}",
-                                  now.tm_year + 1900,
-                                  now.tm_mon + 1,
-                                  now.tm_mday);
-
-    logFile.concat(date);
-    logFile.concat(".log");
+    return agent ? L"kmuid-agent-" + core::sys::activeUserName() : L"kmuid-server";
 }
 
 // Read an environment variable and immediately remove it from the process
@@ -126,10 +104,7 @@ int main(int argc, char* argv[])
             return 1;
         }
 
-        std::wstring uniqueName;
-        fs::path logFile;
-        constructAttribs(agentMode, uniqueName, logFile);
-        core::SingleInstanceChecker sic(uniqueName);
+        core::SingleInstanceChecker sic(makeUniqueName(agentMode));
 
         if (sic.processAlreadyRunning())
         {
@@ -138,13 +113,16 @@ int main(int argc, char* argv[])
         }
 
         AppConfig appConf;
-        appConf.logFilename = std::move(logFile);
+        const std::string logName = agentMode ? "agent" : "server";
+        appConf.logsDir /= logName;
+        appConf.logFilename = core::utl::makeLogFilename(logName);
         appConf.logLevel = level;
 
         // Configure logger as soon as possible
         core::utl::configureLogger(appConf.logsDir,
                                    appConf.logFilename,
                                    appConf.logLevel);
+        core::utl::removeOldLogs(appConf.logsDir, logName, defaults::MAX_LOG_FILES);
 
         appLog.emplace("",
                        spdlog::level::info,

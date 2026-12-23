@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 
 // Single source of truth for the agent/server defaults that would otherwise be
@@ -27,5 +28,8 @@ inline constexpr std::chrono::milliseconds IDLE_THRESHOLD {60'000};
 
 // How often the agent and server log an info-level activity summary.
 inline constexpr std::chrono::milliseconds STATUS_REPORT_INTERVAL {15 * 60'000};
+
+// Every run creates its own log file; only this many are kept per log folder.
+inline constexpr std::size_t MAX_LOG_FILES = 20;
 
 } // namespace km::defaults

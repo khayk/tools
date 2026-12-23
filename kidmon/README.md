@@ -178,10 +178,12 @@ sc create kidmon binPath= "<absolute path to kidmon.exe>" start= auto DisplayNam
 
 ## Logs
 
-Log files are written next to the data directory:
+Every run creates its own log file in the `logs` folder of the data directory. The
+newest 20 files are kept per folder:
 
-- Server: `kidmon-server-YYYY-MM-DD.log`
-- Agent: `kidmon-agent-<username>-YYYY-MM-DD.log`
+- Server: `logs/server/server_YYYYMMDD_HHMMSS.log`
+- Agent: `logs/agent/agent_YYYYMMDD_HHMMSS.log`
+- Reports: `logs/reports/reports_YYYYMMDD_HHMMSS.log`
 
 ## Profiling (macOS)
 

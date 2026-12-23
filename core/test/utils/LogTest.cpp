@@ -48,6 +48,38 @@ TEST(LogTests, MakeLogFilenameUsesProvidedAppName)
 }
 
 // ---------------------------------------------------------------------------
+// removeOldLogs
+// ---------------------------------------------------------------------------
+
+TEST(LogTests, RemoveOldLogsKeepsNewestOfTheGivenApp)
+{
+    const TempDir dir("remove-old-logs");
+    const auto touch = [&dir](const char* name) {
+        core::file::write(dir.path() / name, "x", 1);
+    };
+
+    touch("app_20260102_000000.log");
+    touch("app_20251231_235959.log");
+    touch("app_20260101_000000.log");
+    touch("app_20250101_000000.txt");
+    touch("other_20250101_000000.log");
+
+    removeOldLogs(dir.path(), "app", 2);
+
+    EXPECT_TRUE(fs::exists(dir.path() / "app_20260102_000000.log"));
+    EXPECT_TRUE(fs::exists(dir.path() / "app_20260101_000000.log"));
+    EXPECT_FALSE(fs::exists(dir.path() / "app_20251231_235959.log"));
+    EXPECT_TRUE(fs::exists(dir.path() / "app_20250101_000000.txt"));
+    EXPECT_TRUE(fs::exists(dir.path() / "other_20250101_000000.log"));
+}
+
+TEST(LogTests, RemoveOldLogsToleratesMissingDirectory)
+{
+    const TempDir dir("remove-old-logs");
+    EXPECT_NO_THROW(removeOldLogs(dir.path() / "missing", "app", 2));
+}
+
+// ---------------------------------------------------------------------------
 // logBuildInfo
 // ---------------------------------------------------------------------------
 
