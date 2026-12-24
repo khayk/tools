@@ -108,6 +108,16 @@
             "jobs": 12
         },
         {
+            "name": "vcpkg-gcc15-debug",
+            "configurePreset": "vcpkg-gcc15-debug",
+            "jobs": 12
+        },
+        {
+            "name": "vcpkg-clang-debug",
+            "configurePreset": "vcpkg-clang-debug",
+            "jobs": 12
+        },
+        {
             "name": "vcpkg-coverage",
             "configurePreset": "vcpkg-coverage",
             "jobs": 12
