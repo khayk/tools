@@ -180,6 +180,18 @@ spawned agent share one code signature, this single grant covers both.
 > Screenshot capture (`WindowImpl::capture`) is not yet implemented on macOS —
 > it requires ScreenCaptureKit (also gated behind Screen Recording).
 
+### 4. After a rebuild
+
+The service keeps running the old build until it is restarted:
+
+```bash
+launchctl stop  com.kidmon.server
+launchctl start com.kidmon.server
+```
+
+The agent exits when the server stops, and the new server starts a new one. Run the
+install script again only to change the path of the app or the log level.
+
 ## Windows service
 
 Register as a Windows service for automatic startup:
@@ -212,21 +224,17 @@ JSON parsing.
 cmake --preset vcpkg-profile
 cmake --build --preset vcpkg-profile --target kidmon-app
 
-# 2. Stop the installed service and its agent (one server only, port 51097)
+# 2. Stop the installed service (one server only, port 51097)
 launchctl bootout gui/$(id -u)/com.kidmon.server
-pkill -f -- "kidmon-app --agent"
 
 # 3. Record for a few minutes, then press Ctrl+C
 samply record --save-only -o kidmon-server.samply.json.gz -- \
   "$PWD/build/profile/kidmon/kidmon-app.app/Contents/MacOS/kidmon-app" --log-level info
 
-# 4. The spawned agent outlives the server, so stop it too
-pkill -f -- "kidmon-app --agent"
-
-# 5. Restore the service
+# 4. Restore the service
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.kidmon.server.plist
 
-# 6. Open the profile
+# 5. Open the profile
 samply load kidmon-server.samply.json.gz
 ```
 
