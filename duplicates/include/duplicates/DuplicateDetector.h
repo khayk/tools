@@ -68,11 +68,11 @@ constexpr std::string_view stage2str(Stage stage)
     switch (stage)
     {
         case Stage::Prepare:
-            return "Prepare";
+            return "Reading sizes";
         case Stage::Screen:
-            return "Screen";
+            return "Comparing file starts";
         case Stage::Calculate:
-            return "Calculate";
+            return "Hashing";
     }
     return "Unknown";
 }

@@ -279,6 +279,9 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
 
     RestoreReport report;
     size_t done = 0;
+    const auto print = [&](std::ostream& os) {
+        os << "Restoring: " << done << " out of " << entries.size();
+    };
 
     for (const auto& entry : entries)
     {
@@ -287,15 +290,13 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
 
         if (opts.progress)
         {
-            opts.progress->update([&](std::ostream& os) {
-                os << "Restoring: " << done << " out of " << entries.size();
-            });
+            opts.progress->update(print);
         }
     }
 
     if (opts.progress)
     {
-        opts.progress->clear();
+        opts.progress->finish(print);
     }
 
     if (!opts.dryRun)

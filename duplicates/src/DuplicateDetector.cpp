@@ -21,29 +21,26 @@ using NodeVec = std::vector<const Node*>;
 // full read.
 constexpr std::size_t PREFIX_BYTES = std::size_t {16} * 1024;
 
-// Combines the work done by several threads into the percentage of one stage.
+// Combines the work done by several threads in a single stage.
 class StageProgress
 {
 public:
-    StageProgress(Stage stage, size_t total, const ProgressCallback& cb)
-        : stage_(stage)
-        , total_(total)
+    StageProgress(const StageInfo& info, const ProgressCallback& cb)
+        : info_(info)
         , cb_(cb)
     {
     }
 
-    void add(const Node* node, size_t amount)
+    void add(size_t files, size_t bytes)
     {
         const std::scoped_lock lock(mutex_);
-        done_ += amount;
-        // A file may grow after its size was read, hence done_ can exceed total_
-        cb_(stage_, node, done_ >= total_ ? 100 : done_ * 100 / total_);
+        info_.files += files;
+        info_.bytes += bytes;
+        cb_(info_);
     }
 
 private:
-    Stage stage_;
-    size_t total_;
-    size_t done_ {0};
+    StageInfo info_;
     const ProgressCallback& cb_;
     std::mutex mutex_;
 };
@@ -53,7 +50,10 @@ private:
 //
 // hashFn(node) returns the hash and must be thread-safe.
 template <typename HashFn>
-NodeVec keepSameHash(const NodeVec& files, unsigned threads, HashFn hashFn)
+NodeVec keepSameHash(const NodeVec& files,
+                     unsigned threads,
+                     StageProgress& progress,
+                     HashFn hashFn)
 {
     std::vector<std::string> hashes(files.size());
 
@@ -66,6 +66,7 @@ NodeVec keepSameHash(const NodeVec& files, unsigned threads, HashFn hashFn)
         {
             spdlog::error("Skipping a file: {}", e.what());
         }
+        progress.add(1, 0);
     };
     core::parallelFor(files.size(), hashFile, threads);
 
@@ -89,8 +90,7 @@ NodeVec keepSameHash(const NodeVec& files, unsigned threads, HashFn hashFn)
 
 } // namespace
 
-const ProgressCallback& defaultProgressCallback =
-    [](const Stage, const Node*, size_t) {};
+const ProgressCallback& defaultProgressCallback = [](const StageInfo&) {};
 
 DuplicateDetector::DuplicateDetector()
 {
@@ -129,8 +129,9 @@ void DuplicateDetector::detect(const Options& opts, const ProgressCallback& cb)
         return;
     }
 
-    root_->update([i = 0UL, totalFiles, &cb](const Node* node) mutable {
-        cb(Stage::Prepare, node, ++i * 100 / totalFiles);
+    StageProgress reading({.stage = Stage::Prepare, .totalFiles = totalFiles}, cb);
+    root_->update([&reading](const Node*) {
+        reading.add(1, 0);
     });
 
     // bySize is a transient size index: files of differing size can never be
@@ -183,24 +184,26 @@ void DuplicateDetector::buildHashGroups(const MapBySize& bySize,
     // PREFIX_BYTES are ruled out here without ever being read in full - the
     // decisive win for large media that merely share a size. The reads are equally
     // small, so progress counts files.
-    StageProgress screening(Stage::Screen, files.size(), cb);
-    files = keepSameHash(files, threads, [&](const Node* node) {
-        screening.add(node, 1);
+    StageProgress screening({.stage = Stage::Screen, .totalFiles = files.size()}, cb);
+    files = keepSameHash(files, threads, screening, [](const Node* node) {
         return node->prefixSha256(PREFIX_BYTES);
     });
 
     // Stage B: authoritative full-file SHA-256 on the survivors, progress counts
-    // the bytes read.
+    // the bytes read as well.
     size_t totalBytes = 0;
     for (const Node* node : files)
     {
         totalBytes += node->size();
     }
 
-    StageProgress hashing(Stage::Calculate, totalBytes, cb);
-    files = keepSameHash(files, threads, [&](const Node* node) {
+    StageProgress hashing({.stage = Stage::Calculate,
+                           .totalFiles = files.size(),
+                           .totalBytes = totalBytes},
+                          cb);
+    files = keepSameHash(files, threads, hashing, [&](const Node* node) {
         return node->sha256([&](size_t bytes) {
-            hashing.add(node, bytes);
+            hashing.add(0, bytes);
         });
     });
 

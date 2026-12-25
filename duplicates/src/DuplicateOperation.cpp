@@ -3,9 +3,15 @@
 #include <duplicates/DuplicateDetector.h>
 #include <duplicates/Utils.h>
 #include <core/utils/FmtExt.h>
+#include <core/utils/Str.h>
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <algorithm>
+#include <format>
+
+using namespace std::literals;
+using core::str::humanizeBytes;
+using core::str::humanizeDuration;
 
 namespace tools::dups {
 
@@ -16,6 +22,9 @@ void scanDirectories(const Config& cfg,
 {
     StopWatch sw;
     size_t numFiles = 0;
+    const auto print = [&numFiles](std::ostream& os) {
+        os << "Scanning: " << numFiles << " files";
+    };
 
     for (const auto& scanDir : cfg.scanDirs())
     {
@@ -25,8 +34,8 @@ void scanDirectories(const Config& cfg,
         core::file::enumPathsRecursive(
             srcDir,
             cfg.exclusionPatterns(),
-            [&numFiles, &detector, &progress](const auto& p,
-                                              const std::error_code& ec) {
+            [&numFiles, &detector, &progress, &print](const auto& p,
+                                                      const std::error_code& ec) {
                 if (ec)
                 {
                     spdlog::error("Error: '{}' while processing path: '{}'",
@@ -39,19 +48,65 @@ void scanDirectories(const Config& cfg,
                 {
                     detector.addFile(p);
                     ++numFiles;
-                    progress.update([&numFiles](std::ostream& os) {
-                        os << "Scanned files: " << numFiles;
-                    });
+                    progress.update(print);
                 }
             });
     }
 
-    progress.clear();
+    progress.finish(print);
     spdlog::info("Discovered files: {}", detector.numFiles());
     spdlog::trace("Scanning took: {} ms", sw.elapsedMs());
     spdlog::trace("Nodes: {}", detector.root()->nodesCount());
 }
 
+
+void printStage(const StageInfo& info,
+                std::chrono::milliseconds elapsed,
+                std::ostream& os)
+{
+    // A file may grow after its size was read, hence done can exceed total
+    const auto percent = [](size_t done, size_t total) {
+        return done >= total ? size_t {100} : done * 100 / total;
+    };
+
+    os << stage2str(info.stage) << ": ";
+
+    if (info.totalBytes == 0)
+    {
+        os << std::format("{} / {} files ({}%)",
+                          info.files,
+                          info.totalFiles,
+                          percent(info.files, info.totalFiles));
+        return;
+    }
+
+    os << std::format("{} / {} ({}%), {} / {} files",
+                      humanizeBytes(info.bytes),
+                      humanizeBytes(info.totalBytes),
+                      percent(info.bytes, info.totalBytes),
+                      info.files,
+                      info.totalFiles);
+
+    // Too early to tell the speed
+    if (elapsed < 1s)
+    {
+        return;
+    }
+
+    const size_t speed = info.bytes * 1000 / static_cast<size_t>(elapsed.count());
+    os << std::format(", {}/s", humanizeBytes(speed));
+
+    if (speed == 0 || info.bytes >= info.totalBytes)
+    {
+        return;
+    }
+
+    const std::chrono::seconds left((info.totalBytes - info.bytes) / speed);
+    if (left > 0s)
+    {
+        os << std::format(", {} left", humanizeDuration(left));
+    }
+}
 
 void detectDuplicates(const Config& cfg,
                       IDuplicateDetector& detector,
@@ -69,15 +124,23 @@ void detectDuplicates(const Config& cfg,
                         .threads = cfg.threads()};
 
     spdlog::trace("Detecting duplicates...");
-    detector.detect(
-        opts,
-        [&progress](const Stage stage, const Node*, size_t percent) mutable {
-            progress.update([&](std::ostream& os) {
-                os << "Stage: " << stage2str(stage) << " - " << percent << "%";
-            });
-        });
+    StopWatch stageSw;
+    detector.detect(opts, [&](const StageInfo& info) {
+        const auto print = [&](std::ostream& os) {
+            printStage(info, stageSw.elapsed(), os);
+        };
 
-    progress.clear();
+        if (info.files < info.totalFiles)
+        {
+            progress.update(print);
+            return;
+        }
+
+        // The stage is over, the next one starts from here
+        progress.finish(print);
+        stageSw.restart();
+    });
+
     spdlog::trace("Detection took: {} ms", sw.elapsedMs());
 }
 

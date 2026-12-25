@@ -392,11 +392,11 @@ TEST(DuplicateDetectorTest, Progress)
     }
 
     EXPECT_EQ(totalCalls, 3);
-    // Each update erases what is left of the previous line
+    // Each line is cut to the terminal width and erases the rest of the previous one
     EXPECT_EQ(oss.str(),
-              "Test progress 1\x1b[K\r"
-              "Test progress 2\x1b[K\r"
-              "Test progress 3\x1b[K\r");
+              "\x1b[?7lTest progress 1\x1b[?7h\x1b[K\r"
+              "\x1b[?7lTest progress 2\x1b[?7h\x1b[K\r"
+              "\x1b[?7lTest progress 3\x1b[?7h\x1b[K\r");
 
     progress.setFrequency(std::chrono::milliseconds(100));
     oss.str("");
@@ -409,11 +409,14 @@ TEST(DuplicateDetectorTest, Progress)
     EXPECT_EQ(totalCalls, 3);
     EXPECT_EQ(oss.str(), "");
 
-    progress.clear();
-    EXPECT_EQ(oss.str(), "\x1b[K");
+    // The final state is displayed regardless of the frequency
+    progress.finish([](std::ostream& os) {
+        os << "Done";
+    });
+    EXPECT_EQ(oss.str(), "Done\x1b[K\n");
 }
 
-TEST(DuplicateDetectorTest, EachHashingStageEndsAtHundredPercent)
+TEST(DuplicateDetectorTest, EachStageReportsAllTheWork)
 {
     file::TempDir data("dups-stages");
     constexpr size_t mb = 1024UL * 1024;
@@ -434,22 +437,48 @@ TEST(DuplicateDetectorTest, EachHashingStageEndsAtHundredPercent)
         dd.addFile(e.path());
     }
 
-    std::map<Stage, std::vector<size_t>> percents;
-    dd.detect(Options {}, [&](Stage stage, const Node*, size_t percent) {
-        percents[stage].push_back(percent);
+    std::map<Stage, std::vector<StageInfo>> updates;
+    dd.detect(Options {}, [&](const StageInfo& info) {
+        updates[info.stage].push_back(info);
     });
 
     EXPECT_EQ(dd.numGroups(), 2U);
     for (const auto stage : {Stage::Prepare, Stage::Screen, Stage::Calculate})
     {
-        ASSERT_FALSE(percents[stage].empty());
-        EXPECT_TRUE(std::ranges::is_sorted(percents[stage]));
-        EXPECT_EQ(percents[stage].back(), 100U);
+        ASSERT_FALSE(updates[stage].empty());
+        EXPECT_TRUE(std::ranges::is_sorted(updates[stage], {}, &StageInfo::files));
+        EXPECT_TRUE(std::ranges::is_sorted(updates[stage], {}, &StageInfo::bytes));
+
+        const auto& last = updates[stage].back();
+        EXPECT_EQ(last.files, last.totalFiles);
+        EXPECT_EQ(last.bytes, last.totalBytes);
     }
 
-    // One report per screened file; large files also report while being read
-    EXPECT_EQ(percents[Stage::Screen].size(), 9U);
-    EXPECT_GT(percents[Stage::Calculate].size(), 4U);
+    EXPECT_EQ(updates[Stage::Prepare].back().totalFiles, 9U);
+    EXPECT_EQ(updates[Stage::Screen].back().totalFiles, 9U);
+
+    // Only the duplicates are read in full, reporting while being read
+    EXPECT_EQ(updates[Stage::Calculate].back().totalFiles, 4U);
+    EXPECT_EQ(updates[Stage::Calculate].back().totalBytes, 6 * mb + 10);
+    EXPECT_GT(updates[Stage::Calculate].size(), 8U);
+}
+
+TEST(DuplicateDetectorTest, StageCompletesWhenFilesCannotBeRead)
+{
+    file::TempDir data("dups-missing");
+    DuplicateDetector dd;
+    dd.addFile(data.path() / "missing1");
+    dd.addFile(data.path() / "missing2");
+
+    StageInfo last;
+    dd.detect(Options {}, [&](const StageInfo& info) {
+        last = info;
+    });
+
+    EXPECT_EQ(dd.numGroups(), 0U);
+    EXPECT_EQ(last.stage, Stage::Screen);
+    EXPECT_EQ(last.files, 2U);
+    EXPECT_EQ(last.totalFiles, 2U);
 }
 
 TEST(DuplicateDetectorTest, EmptyFilesAreDuplicates)
@@ -479,7 +508,7 @@ TEST(DuplicateDetectorTest, SingleThreadHashesOnTheCallingThread)
     }
 
     std::set<std::thread::id> threads;
-    dd.detect(Options {.threads = 1}, [&](Stage, const Node*, size_t) {
+    dd.detect(Options {.threads = 1}, [&](const StageInfo&) {
         threads.insert(std::this_thread::get_id());
     });
 
