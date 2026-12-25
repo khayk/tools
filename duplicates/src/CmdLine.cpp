@@ -163,7 +163,7 @@ void defineOptions(cxxopts::Options& opts)
             cxxopts::value<uint64_t>()->default_value("10737418240"))
 
         ("threads", "Threads hashing the files, up to the number of CPUs (0 uses all)",
-            cxxopts::value<int64_t>()->default_value("0"))
+            cxxopts::value<unsigned>()->default_value("0"))
 
         ("update-freq", "Progress update frequency (ms, 0 shows every update)",
             cxxopts::value<uint64_t>()->default_value("100"))
@@ -319,7 +319,7 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
 
     if (opts.contains("threads"))
     {
-        cfg.setThreads(opts["threads"].as<int64_t>());
+        cfg.setThreads(opts["threads"].as<unsigned>());
     }
 
     if (opts.contains("update-freq"))

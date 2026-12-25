@@ -153,12 +153,11 @@ TEST(ConfigTest, UpdateFrequency)
 TEST(ConfigTest, ThreadsAreLimitedByCpus)
 {
     Config cfg("/data", "/cache");
-    const int64_t cpus = std::max(1U, std::thread::hardware_concurrency());
+    const auto cpus = std::max(1U, std::thread::hardware_concurrency());
 
     cfg.setThreads(cpus);
     EXPECT_EQ(cfg.threads(), cpus);
 
-    EXPECT_THROW(cfg.setThreads(-1), std::invalid_argument);
     EXPECT_THROW(cfg.setThreads(cpus + 1), std::invalid_argument);
     EXPECT_EQ(cfg.threads(), cpus);
 

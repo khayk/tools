@@ -267,11 +267,11 @@ unsigned Config::threads() const noexcept
     return threads_;
 }
 
-void Config::setThreads(int64_t count)
+void Config::setThreads(unsigned count)
 {
     // The number of CPUs is reported as 0 when it is not known
     const auto cpus = std::max(1U, std::thread::hardware_concurrency());
-    if (count < 0 || count > cpus)
+    if (count > cpus)
     {
         throw std::invalid_argument(
             std::format("The number of threads must be between 0 and {}, given: {}",
@@ -279,7 +279,7 @@ void Config::setThreads(int64_t count)
                         count));
     }
 
-    threads_ = static_cast<unsigned>(count);
+    threads_ = count;
 }
 
 std::chrono::milliseconds Config::updateFrequency() const noexcept
@@ -434,7 +434,7 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
         config["min_file_size_bytes"].value_or(cfg.minFileSizeBytes()));
     cfg.setMaxFileSizeBytes(
         config["max_file_size_bytes"].value_or(cfg.maxFileSizeBytes()));
-    cfg.setThreads(config["threads"].value_or(int64_t {cfg.threads()}));
+    cfg.setThreads(config["threads"].value_or(cfg.threads()));
     cfg.setUpdateFrequency(milliseconds(
         config["update_freq_ms"].value_or(cfg.updateFrequency().count())));
 

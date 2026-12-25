@@ -143,8 +143,7 @@ std::string fileSha256(const fs::path& file,
             s);
     }
 
-    constexpr const std::size_t bufferSize {static_cast<unsigned long long>(1UL)
-                                            << 12};
+    constexpr std::size_t bufferSize = std::size_t {64} * 1024;
     std::array<char, bufferSize> buffer {};
     std::array<unsigned char, EVP_MAX_MD_SIZE> hash {};
 
