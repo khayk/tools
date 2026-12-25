@@ -53,11 +53,11 @@ private:
 //
 // hashFn(node) returns the hash and must be thread-safe.
 template <typename HashFn>
-NodeVec keepSameHash(const NodeVec& files, HashFn hashFn)
+NodeVec keepSameHash(const NodeVec& files, unsigned threads, HashFn hashFn)
 {
     std::vector<std::string> hashes(files.size());
 
-    core::parallelFor(files.size(), [&](size_t i) {
+    const auto hashFile = [&](size_t i) {
         try
         {
             hashes[i] = hashFn(files[i]);
@@ -66,7 +66,8 @@ NodeVec keepSameHash(const NodeVec& files, HashFn hashFn)
         {
             spdlog::error("Skipping a file: {}", e.what());
         }
-    });
+    };
+    core::parallelFor(files.size(), hashFile, threads);
 
     std::map<std::pair<size_t, std::string_view>, size_t> counts;
     for (size_t i = 0; i < files.size(); ++i)
@@ -139,7 +140,7 @@ void DuplicateDetector::detect(const Options& opts, const ProgressCallback& cb)
 
     pruneUniqueSizes(bySize);
 
-    buildHashGroups(bySize, cb);
+    buildHashGroups(bySize, opts.threads, cb);
 
     collapseHardLinks();
 }
@@ -169,6 +170,7 @@ void DuplicateDetector::pruneUniqueSizes(MapBySize& bySize)
 }
 
 void DuplicateDetector::buildHashGroups(const MapBySize& bySize,
+                                        unsigned threads,
                                         const ProgressCallback& cb)
 {
     Nodes files;
@@ -182,7 +184,7 @@ void DuplicateDetector::buildHashGroups(const MapBySize& bySize,
     // decisive win for large media that merely share a size. The reads are equally
     // small, so progress counts files.
     StageProgress screening(Stage::Screen, files.size(), cb);
-    files = keepSameHash(files, [&](const Node* node) {
+    files = keepSameHash(files, threads, [&](const Node* node) {
         screening.add(node, 1);
         return node->prefixSha256(PREFIX_BYTES);
     });
@@ -196,7 +198,7 @@ void DuplicateDetector::buildHashGroups(const MapBySize& bySize,
     }
 
     StageProgress hashing(Stage::Calculate, totalBytes, cb);
-    files = keepSameHash(files, [&](const Node* node) {
+    files = keepSameHash(files, threads, [&](const Node* node) {
         return node->sha256([&](size_t bytes) {
             hashing.add(node, bytes);
         });

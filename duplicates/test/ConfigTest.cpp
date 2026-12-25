@@ -235,6 +235,7 @@ TEST(ConfigTest, ApplyOverridesReadsTomlValues)
     core::file::write(cfgFile,
                       "min_file_size_bytes = 2048\n"
                       "max_file_size_bytes = 999999\n"
+                      "threads = 2\n"
                       "dry_run = false\n"
                       "scan_directories = [\"/tmp/scans\"]\n"
                       "exclusion_patterns = [\"pattern\"]\n"
@@ -251,6 +252,7 @@ TEST(ConfigTest, ApplyOverridesReadsTomlValues)
 
     EXPECT_EQ(cfg.minFileSizeBytes(), 2048U);
     EXPECT_EQ(cfg.maxFileSizeBytes(), 999'999U);
+    EXPECT_EQ(cfg.threads(), 2U);
     EXPECT_FALSE(cfg.dryRun());
     EXPECT_EQ(cfg.scanDirs().size(), 1U);
     EXPECT_EQ(cfg.exclusionPatterns().size(), 1U);

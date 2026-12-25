@@ -50,7 +50,9 @@ private:
     // Hashing runs in parallel across files in two passes: a cheap prefix screen
     // that avoids fully reading files differing early, then an authoritative
     // full-file SHA-256 on the survivors.
-    void buildHashGroups(const MapBySize& bySize, const ProgressCallback& cb);
+    void buildHashGroups(const MapBySize& bySize,
+                         unsigned threads,
+                         const ProgressCallback& cb);
 
     // Collapses hard links (paths sharing a device+inode) to a single
     // representative per group, dropping groups left with fewer than two files.

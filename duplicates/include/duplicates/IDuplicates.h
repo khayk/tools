@@ -30,6 +30,7 @@ struct Options
 {
     size_t minSizeBytes {};
     size_t maxSizeBytes {std::numeric_limits<size_t>::max()};
+    unsigned threads {}; // threads hashing the files, 0 uses all CPUs
 };
 
 enum class Stage : uint8_t

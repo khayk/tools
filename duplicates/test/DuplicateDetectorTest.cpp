@@ -13,6 +13,8 @@
 #include <limits>
 #include <map>
 #include <queue>
+#include <set>
+#include <thread>
 #include <unordered_map>
 #include "duplicates/IDuplicates.h"
 #include "duplicates/Progress.h"
@@ -463,6 +465,26 @@ TEST(DuplicateDetectorTest, EmptyFilesAreDuplicates)
     dd.detect(Options {}, defaultProgressCallback);
 
     EXPECT_EQ(dd.numGroups(), 1U);
+}
+
+TEST(DuplicateDetectorTest, SingleThreadHashesOnTheCallingThread)
+{
+    file::TempDir data("dups-threads");
+    DuplicateDetector dd;
+    for (int i = 0; i < 50; ++i)
+    {
+        const auto path = data.path() / std::to_string(i);
+        file::write(path, "same content");
+        dd.addFile(path);
+    }
+
+    std::set<std::thread::id> threads;
+    dd.detect(Options {.threads = 1}, [&](Stage, const Node*, size_t) {
+        threads.insert(std::this_thread::get_id());
+    });
+
+    EXPECT_EQ(dd.numGroups(), 1U);
+    EXPECT_EQ(threads, std::set {std::this_thread::get_id()});
 }
 
 } // namespace tools::dups

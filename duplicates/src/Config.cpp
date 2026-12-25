@@ -261,6 +261,16 @@ void Config::setMaxFileSizeBytes(size_t bytes)
     maxFileSizeBytes_ = bytes;
 }
 
+unsigned Config::threads() const noexcept
+{
+    return threads_;
+}
+
+void Config::setThreads(unsigned count)
+{
+    threads_ = count;
+}
+
 std::chrono::milliseconds Config::updateFrequency() const noexcept
 {
     return updateFrequency_;
@@ -299,6 +309,7 @@ void applyDefaults(Config& cfg)
 {
     cfg.setMinFileSizeBytes(1UL);
     cfg.setMaxFileSizeBytes(10UL * 1024 * 1024 * 1024);
+    cfg.setThreads(0);
     cfg.setUpdateFrequency(std::chrono::milliseconds(100));
     cfg.setAllFilesPath("all.txt");
     cfg.setIgnFilesPath("ignored.txt");
@@ -328,6 +339,7 @@ void logConfig(const Config& cfg)
     spdlog::trace(pattern, "Cache directory", cfg.cacheDir());
     spdlog::trace(pattern, "Min file size bytes", cfg.minFileSizeBytes());
     spdlog::trace(pattern, "Max file size bytes", cfg.maxFileSizeBytes());
+    spdlog::trace(pattern, "Threads (0 - all CPUs)", cfg.threads());
     spdlog::trace(pattern, "Dry run", cfg.dryRun());
     // spdlog::trace(pattern, "Exclusion patterns", concat(cfg.exclusionPatterns, ",
     // "));
@@ -411,6 +423,7 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
         config["min_file_size_bytes"].value_or(cfg.minFileSizeBytes()));
     cfg.setMaxFileSizeBytes(
         config["max_file_size_bytes"].value_or(cfg.maxFileSizeBytes()));
+    cfg.setThreads(config["threads"].value_or(cfg.threads()));
     cfg.setUpdateFrequency(milliseconds(
         config["update_freq_ms"].value_or(cfg.updateFrequency().count())));
 

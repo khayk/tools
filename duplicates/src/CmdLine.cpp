@@ -162,6 +162,9 @@ void defineOptions(cxxopts::Options& opts)
         ("max-size", "Ignore files larger than this (bytes)",
             cxxopts::value<uint64_t>()->default_value("10737418240"))
 
+        ("threads", "Number of threads hashing the files (0 uses all CPUs)",
+            cxxopts::value<unsigned>()->default_value("0"))
+
         ("update-freq", "Progress update frequency (ms, 0 shows every update)",
             cxxopts::value<uint64_t>()->default_value("100"))
 
@@ -310,6 +313,11 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
     if (opts.contains("max-size"))
     {
         cfg.setMaxFileSizeBytes(opts["max-size"].as<uint64_t>());
+    }
+
+    if (opts.contains("threads"))
+    {
+        cfg.setThreads(opts["threads"].as<unsigned>());
     }
 
     if (opts.contains("update-freq"))

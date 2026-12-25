@@ -103,6 +103,15 @@ TEST_F(SilentConfig, MaxSizeOption)
     EXPECT_EQ(cfg.maxFileSizeBytes(), 1'000'000U);
 }
 
+TEST_F(SilentConfig, ThreadsOption)
+{
+    populateConfig(parse({"duplicates"}), cfg);
+    EXPECT_EQ(cfg.threads(), 0U);
+
+    populateConfig(parse({"duplicates", "--threads", "3"}), cfg);
+    EXPECT_EQ(cfg.threads(), 3U);
+}
+
 TEST_F(SilentConfig, UpdateFreqOption)
 {
     auto result = parse({"duplicates", "--update-freq", "500"});

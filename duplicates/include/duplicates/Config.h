@@ -60,6 +60,10 @@ public:
     size_t maxFileSizeBytes() const noexcept;
     void setMaxFileSizeBytes(size_t bytes);
 
+    /// Number of threads hashing the files, 0 uses all CPUs
+    unsigned threads() const noexcept;
+    void setThreads(unsigned count);
+
     std::chrono::milliseconds updateFrequency() const noexcept;
     void setUpdateFrequency(std::chrono::milliseconds freq);
 
@@ -85,6 +89,7 @@ private:
     fs::path logFilename_;
     size_t minFileSizeBytes_ {};
     size_t maxFileSizeBytes_ {};
+    unsigned threads_ {};
     std::chrono::milliseconds updateFrequency_ {};
     bool skipDetection_ {false};
     bool dryRun_ {false};

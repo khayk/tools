@@ -65,7 +65,8 @@ void detectDuplicates(const Config& cfg,
 
     StopWatch sw;
     const Options opts {.minSizeBytes = cfg.minFileSizeBytes(),
-                        .maxSizeBytes = cfg.maxFileSizeBytes()};
+                        .maxSizeBytes = cfg.maxFileSizeBytes(),
+                        .threads = cfg.threads()};
 
     spdlog::trace("Detecting duplicates...");
     detector.detect(
