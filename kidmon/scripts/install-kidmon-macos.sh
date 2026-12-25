@@ -78,14 +78,17 @@ esac
 if [[ "$INSTALL_TYPE" == "daemon" ]]; then
     PLIST_DIR="/Library/LaunchDaemons"
     LOG_DIR="/var/log/kidmon"
+    SERVER_HOME="/var/root"
     LAUNCHCTL_DOMAIN="system"
 else
     PLIST_DIR="$HOME/Library/LaunchAgents"
     LOG_DIR="$HOME/Library/Logs/kidmon"
+    SERVER_HOME="$HOME"
     LAUNCHCTL_DOMAIN="gui/$(id -u)"
 fi
 
 PLIST_PATH="${PLIST_DIR}/${PLIST_NAME}"
+SERVER_LOG_DIR="${SERVER_HOME}/Library/Application Support/kidmon/logs/server"
 
 # ---- build program arguments block -----------------------------------------
 
@@ -136,7 +139,7 @@ echo "==> Installing kidmon as $INSTALL_TYPE"
 echo "    binary : $BINARY_PATH"
 echo "    level  : $LOG_LEVEL"
 echo "    plist  : $PLIST_PATH"
-echo "    logs   : $LOG_DIR"
+echo "    logs   : $SERVER_LOG_DIR"
 
 mkdir -p "$LOG_DIR"
 
@@ -185,6 +188,10 @@ Uninstall:
   rm ${PLIST_PATH}
 
 Logs:
+  Server : ${SERVER_LOG_DIR}
+  Agent  : ~/Library/Application Support/kidmon/logs/agent (monitored user)
+
+Output from outside the log, such as a crash message:
   ${LOG_DIR}/stdout.log
   ${LOG_DIR}/stderr.log
 EOF

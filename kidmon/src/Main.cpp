@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <optional>
+#include <vector>
 
 using namespace km;
 using core::Console;
@@ -118,11 +119,18 @@ int main(int argc, char* argv[])
         appConf.logFilename = core::utl::makeLogFilename(logName);
         appConf.logLevel = level;
 
+        const bool isInteractive = core::sys::isUserInteractive();
+
         // Configure logger as soon as possible
-        core::utl::configureLogger(
-            {core::utl::makeStdoutSink(),
-             core::utl::makeFileSink(appConf.logsDir / appConf.logFilename)},
-            appConf.logLevel);
+        std::vector sinks {
+            core::utl::makeFileSink(appConf.logsDir / appConf.logFilename)};
+        // Nobody watches the console of a background run, and launchd would save it to
+        // a file that only grows
+        if (isInteractive)
+        {
+            sinks.push_back(core::utl::makeStdoutSink());
+        }
+        core::utl::configureLogger(sinks, appConf.logLevel);
         core::utl::removeOldLogs(appConf.logsDir, logName, defaults::MAX_LOG_FILES);
 
         appLog.emplace("",
@@ -138,7 +146,6 @@ int main(int argc, char* argv[])
                       core::str::ws2s(core::sys::activeUserName()));
 
         std::shared_ptr<Runnable> app;
-        const bool isInteractive = core::sys::isUserInteractive();
 
         // The server delivers the token to the agent via the environment so it is not
         // exposed on the command line. An explicit --token takes precedence.

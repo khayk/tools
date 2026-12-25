@@ -197,6 +197,9 @@ newest 20 files are kept per folder:
 - Agent: `logs/agent/agent_YYYYMMDD_HHMMSS.log`
 - Reports: `logs/reports/reports_YYYYMMDD_HHMMSS.log`
 
+The server and the agent also log to the console when run from a terminal, but not
+when run in the background.
+
 ## Profiling (macOS)
 
 Profile an optimized build with debug symbols (`vcpkg-profile` preset,
