@@ -1,11 +1,12 @@
 #pragma once
 
+#include <spdlog/sinks/sink.h>
 #include <spdlog/spdlog.h>
 
 #include <cstddef>
-#include <cstdint>
 #include <filesystem>
 #include <string_view>
+#include <vector>
 
 namespace fs = std::filesystem;
 
@@ -13,19 +14,15 @@ namespace core::utl {
 
 fs::path makeLogFilename(std::string_view appName);
 
-enum class ConsoleStream : uint8_t
-{
-    Stdout,
-    Stderr, // keeps stdout free for the program's output
-};
+// Places a log can go to, in the format common to all the tools
+spdlog::sink_ptr makeStdoutSink();
+spdlog::sink_ptr makeStderrSink(); // keeps stdout free for the program's output
+spdlog::sink_ptr makeFileSink(const fs::path& file);
 
-// consoleLevel can only make the console quieter than logLevel, which covers both
-// the console and the file.
-void configureLogger(const fs::path& logsDir,
-                     const fs::path& logFilename,
-                     spdlog::level::level_enum logLevel = spdlog::level::trace,
-                     ConsoleStream consoleStream = ConsoleStream::Stdout,
-                     spdlog::level::level_enum consoleLevel = spdlog::level::trace);
+// Makes a logger writing to the given sinks the default one. A sink can have its own
+// level, to get less than the others.
+void configureLogger(const std::vector<spdlog::sink_ptr>& sinks,
+                     spdlog::level::level_enum level = spdlog::level::trace);
 
 // Deletes all but the newest `keep` files of appName, as named by makeLogFilename.
 void removeOldLogs(const fs::path& logsDir, std::string_view appName, size_t keep);

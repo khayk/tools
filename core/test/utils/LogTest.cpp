@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <regex>
 #include <string>
+#include <vector>
 
 namespace fs = std::filesystem;
 using namespace core::utl;
@@ -187,48 +188,48 @@ private:
 
 TEST_F(LogConfigureTests, ConfigureLoggerCreatesLogFile)
 {
-    const fs::path logFilename = "test_app.log";
-    configureLogger(tempDir().path(), logFilename);
+    const auto file = tempDir().path() / "test_app.log";
+    configureLogger({makeFileSink(file)});
 
     // Emit a message so the file is flushed/created.
     spdlog::default_logger()->flush();
 
-    EXPECT_TRUE(fs::exists(tempDir().path() / logFilename));
+    EXPECT_TRUE(fs::exists(file));
 }
 
-TEST_F(LogConfigureTests, ConfigureLoggerInstallsTwoSinks)
+TEST_F(LogConfigureTests, ConfigureLoggerInstallsGivenSinks)
 {
-    const fs::path logFilename = "two_sinks.log";
-    configureLogger(tempDir().path(), logFilename);
+    const std::vector sinks {makeStderrSink(),
+                             makeFileSink(tempDir().path() / "sinks.log")};
+    configureLogger(sinks);
 
-    // Console sink + file sink.
-    EXPECT_EQ(spdlog::default_logger()->sinks().size(), 2U);
+    EXPECT_EQ(spdlog::default_logger()->sinks(), sinks);
 }
 
 TEST_F(LogConfigureTests, ConfigureLoggerDefaultsToTrace)
 {
-    configureLogger(tempDir().path(), "default_level.log");
+    configureLogger({makeStdoutSink()});
     EXPECT_EQ(spdlog::default_logger()->level(), spdlog::level::trace);
 }
 
-TEST_F(LogConfigureTests, ConfigureLoggerAppliesConsoleLevel)
+TEST_F(LogConfigureTests, ConfigureLoggerKeepsSinkLevels)
 {
-    configureLogger(tempDir().path(),
-                    "console_level.log",
-                    spdlog::level::trace,
-                    ConsoleStream::Stdout,
-                    spdlog::level::info);
+    const auto quietFile = tempDir().path() / "quiet.log";
+    const auto fullFile = tempDir().path() / "full.log";
+    const auto quiet = makeFileSink(quietFile);
+    quiet->set_level(spdlog::level::info);
+    configureLogger({quiet, makeFileSink(fullFile)});
 
-    // The console gets less than the file
-    const auto& sinks = spdlog::default_logger()->sinks();
-    ASSERT_EQ(sinks.size(), 2U);
-    EXPECT_EQ(sinks[0]->level(), spdlog::level::info);
-    EXPECT_EQ(sinks[1]->level(), spdlog::level::trace);
+    spdlog::debug("details");
+    spdlog::default_logger()->flush();
+
+    EXPECT_EQ(fs::file_size(quietFile), 0U);
+    EXPECT_GT(fs::file_size(fullFile), 0U);
 }
 
 TEST_F(LogConfigureTests, ConfigureLoggerAppliesLevel)
 {
-    configureLogger(tempDir().path(), "custom_level.log", spdlog::level::warn);
+    configureLogger({makeStdoutSink()}, spdlog::level::warn);
     EXPECT_EQ(spdlog::default_logger()->level(), spdlog::level::warn);
 }
 

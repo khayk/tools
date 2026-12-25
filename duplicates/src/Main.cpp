@@ -71,12 +71,11 @@ int main(int argc, const char* argv[])
         }
 
         Config cfg(core::dirs::config(), core::dirs::cache());
-        configureLogger(cfg.logDir(),
-                        cfg.logFilename(),
-                        spdlog::level::trace,
-                        core::utl::ConsoleStream::Stdout,
-                        result.contains("verbose") ? spdlog::level::trace
-                                                   : spdlog::level::info);
+        const auto console = core::utl::makeStdoutSink();
+        console->set_level(result.contains("verbose") ? spdlog::level::trace
+                                                      : spdlog::level::info);
+        configureLogger(
+            {console, core::utl::makeFileSink(cfg.logDir() / cfg.logFilename())});
         appLog.emplace("",
                        spdlog::level::trace,
                        std::format("{:-^80s}", "> START <"),

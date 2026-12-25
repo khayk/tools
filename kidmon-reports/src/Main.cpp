@@ -124,10 +124,9 @@ int main(int argc, char* argv[])
         conf.logsDir /= logName;
         conf.logFilename = core::utl::makeLogFilename(logName);
         // Console logs go to stderr, keeping stdout for the program's output
-        core::utl::configureLogger(conf.logsDir,
-                                   conf.logFilename,
-                                   spdlog::level::trace,
-                                   core::utl::ConsoleStream::Stderr);
+        core::utl::configureLogger(
+            {core::utl::makeStderrSink(),
+             core::utl::makeFileSink(conf.logsDir / conf.logFilename)});
         core::utl::removeOldLogs(conf.logsDir, logName, defaults::MAX_LOG_FILES);
         appLog.emplace("",
                        spdlog::level::info,

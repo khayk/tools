@@ -11,6 +11,12 @@
 #include <vector>
 
 namespace core::utl {
+namespace {
+
+constexpr auto CONSOLE_PATTERN = "%^[%L] %v%$";
+constexpr auto FILE_PATTERN = "[%Y-%m-%d %H:%M:%S.%e][%=5t][%L]  %v"; // [%s:%# | %!]
+
+} // namespace
 
 fs::path makeLogFilename(std::string_view appName)
 {
@@ -30,36 +36,34 @@ fs::path makeLogFilename(std::string_view appName)
     return oss.str();
 }
 
-void configureLogger(const fs::path& logsDir,
-                     const fs::path& logFilename,
-                     spdlog::level::level_enum logLevel,
-                     ConsoleStream consoleStream,
-                     spdlog::level::level_enum consoleLevel)
+spdlog::sink_ptr makeStdoutSink()
 {
-    namespace sinks = spdlog::sinks;
-    namespace level = spdlog::level;
+    auto sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
+    sink->set_pattern(CONSOLE_PATTERN);
+    return sink;
+}
 
-    spdlog::sink_ptr consoleSink;
-    if (consoleStream == ConsoleStream::Stderr)
-    {
-        consoleSink = std::make_shared<sinks::stderr_color_sink_mt>();
-    }
-    else
-    {
-        consoleSink = std::make_shared<sinks::stdout_color_sink_mt>();
-    }
-    consoleSink->set_level(consoleLevel);
-    consoleSink->set_pattern("%^[%L] %v%$");
+spdlog::sink_ptr makeStderrSink()
+{
+    auto sink = std::make_shared<spdlog::sinks::stderr_color_sink_mt>();
+    sink->set_pattern(CONSOLE_PATTERN);
+    return sink;
+}
 
-    auto fileSink = std::make_shared<sinks::basic_file_sink_mt>(
-        file::path2s(logsDir / logFilename));
-    fileSink->set_level(logLevel);
-    fileSink->set_pattern("[%Y-%m-%d %H:%M:%S.%e][%=5t][%L]  %v"); // [%s:%# | %!]
+spdlog::sink_ptr makeFileSink(const fs::path& file)
+{
+    auto sink =
+        std::make_shared<spdlog::sinks::basic_file_sink_mt>(file::path2s(file));
+    sink->set_pattern(FILE_PATTERN);
+    return sink;
+}
 
-    auto logger = std::make_shared<spdlog::logger>(
-        "multi_sink",
-        spdlog::sinks_init_list {consoleSink, fileSink});
-    logger->set_level(logLevel);
+void configureLogger(const std::vector<spdlog::sink_ptr>& sinks,
+                     spdlog::level::level_enum level)
+{
+    auto logger =
+        std::make_shared<spdlog::logger>("multi_sink", sinks.begin(), sinks.end());
+    logger->set_level(level);
     spdlog::set_default_logger(logger);
     spdlog::flush_every(std::chrono::seconds(10));
 }

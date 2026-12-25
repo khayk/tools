@@ -119,9 +119,10 @@ int main(int argc, char* argv[])
         appConf.logLevel = level;
 
         // Configure logger as soon as possible
-        core::utl::configureLogger(appConf.logsDir,
-                                   appConf.logFilename,
-                                   appConf.logLevel);
+        core::utl::configureLogger(
+            {core::utl::makeStdoutSink(),
+             core::utl::makeFileSink(appConf.logsDir / appConf.logFilename)},
+            appConf.logLevel);
         core::utl::removeOldLogs(appConf.logsDir, logName, defaults::MAX_LOG_FILES);
 
         appLog.emplace("",
