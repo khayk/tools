@@ -1,5 +1,7 @@
 #pragma once
 
+#include <core/utils/Crypto.h>
+
 #include <functional>
 #include <string>
 #include <cstdint>
@@ -27,7 +29,14 @@ public:
     bool leaf() const noexcept;
     size_t size() const noexcept;
     uint16_t depth() const noexcept;
-    const std::string& sha256() const;
+
+    /**
+     * @brief SHA-256 of the file, calculated on the first call and cached.
+     *
+     * @param onRead Reports the bytes read; not called when the hash is cached
+     */
+    const std::string& sha256(
+        const core::crypto::BytesReadCallback& onRead = {}) const;
 
     /**
      * @brief SHA-256 over at most the first @p maxBytes of the file.

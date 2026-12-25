@@ -12,6 +12,16 @@ bool isUserInteractive() noexcept
     return isatty(STDIN_FILENO) != 0;
 }
 
+bool isOutputRedirected() noexcept
+{
+    return isatty(STDOUT_FILENO) == 0;
+}
+
+void prepareTerminal() noexcept
+{
+    // Terminals interpret both by default
+}
+
 std::string errorDescription(uint64_t code)
 {
     return std::strerror(static_cast<int>(code));

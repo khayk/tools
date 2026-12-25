@@ -162,7 +162,10 @@ void defineOptions(cxxopts::Options& opts)
         ("max-size", "Ignore files larger than this (bytes)",
             cxxopts::value<uint64_t>()->default_value("10737418240"))
 
-        ("update-freq", "Progress update frequency (ms, 0 disables)",
+        ("threads", "Threads hashing the files, up to the number of CPUs (0 uses all)",
+            cxxopts::value<unsigned>()->default_value("0"))
+
+        ("update-freq", "Progress update frequency (ms, 0 shows every update)",
             cxxopts::value<uint64_t>()->default_value("100"))
 
         ("all-files", "File to dump all scanned files",
@@ -181,6 +184,8 @@ void defineOptions(cxxopts::Options& opts)
 
         ("restore", "Restore the files deleted by a run: 'latest' or a run id",
             cxxopts::value<std::string>())
+
+        ("verbose", "Show all log messages on the console")
 
         ("v,version", "Print version information")
 
@@ -210,6 +215,7 @@ bool runMetricsReview(const cxxopts::ParseResult& opts)
 
 std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
                                       const Config& cfg,
+                                      Progress& progress,
                                       std::ostream& out)
 {
     const bool list = opts.contains("list-runs");
@@ -239,7 +245,6 @@ std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
                        run.id,
                        run.time);
 
-    Progress progress(&out, cfg.updateFrequency());
     const auto report =
         restoreRun(run.dir, {.dryRun = cfg.dryRun(), .progress = &progress});
     printReport(run, report, cfg.dryRun(), out);
@@ -310,6 +315,11 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
     if (opts.contains("max-size"))
     {
         cfg.setMaxFileSizeBytes(opts["max-size"].as<uint64_t>());
+    }
+
+    if (opts.contains("threads"))
+    {
+        cfg.setThreads(opts["threads"].as<unsigned>());
     }
 
     if (opts.contains("update-freq"))

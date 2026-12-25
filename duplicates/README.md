@@ -61,7 +61,10 @@ dirs_to_delete_from = [
 min_file_size_bytes = 1024          # skip files smaller than 1 KB
 max_file_size_bytes = 10737418240   # skip files larger than 10 GB
 
-# Progress update interval (ms); 0 disables progress output
+# Number of threads hashing the files, up to the number of CPUs; 0 uses all
+threads = 0
+
+# Progress update interval (ms); 0 shows every update
 update_freq_ms = 100
 
 # Output files written to the cache directory
@@ -90,12 +93,17 @@ duplicates [options]
 | `--delete-path <path>` | — | Auto-delete duplicates from this path (repeatable) |
 | `--min-size <bytes>` | `1024` | Ignore files smaller than this |
 | `--max-size <bytes>` | `10737418240` | Ignore files larger than this |
+| `--threads <n>` | `0` | Number of threads hashing the files, up to the number of CPUs; `0` uses all |
 | `--dry-run` | `false` | Preview deletions (or a restore) without performing them |
-| `--update-freq <ms>` | `100` | Progress update frequency |
+| `--update-freq <ms>` | `100` | Progress update frequency; `0` shows every update. No progress is shown when the output is redirected |
 | `--list-runs` | | List the runs whose deletions can be restored |
 | `--restore <run>` | | Restore a run's deletions: `latest` or a run id |
+| `--verbose` | | Show all log messages on the console; the log file always has them |
 | `-v, --version` | | Print version, commit and build time |
 | `-h, --help` | | Print usage |
+
+Every scan, keep and delete directory must exist, whether it comes from the command
+line or the config file; otherwise the tool exits with code `1` before scanning.
 
 ### Examples
 
@@ -194,7 +202,7 @@ deletion once more.
 
 ## Output files
 
-Written to the platform cache directory (printed at startup):
+Written to the platform cache directory (printed with `--verbose`):
 
 | File | Contents |
 |---|---|

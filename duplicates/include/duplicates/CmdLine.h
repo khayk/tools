@@ -1,6 +1,7 @@
 #pragma once
 
 #include <duplicates/Config.h>
+#include <duplicates/Progress.h>
 #include <cxxopts.hpp>
 
 #include <optional>
@@ -43,7 +44,8 @@ bool runMetricsReview(const cxxopts::ParseResult& opts);
  *
  * @param opts Parsed and ready to use command line options
  * @param cfg Populated configuration
- * @param out Stream for the listing, progress and summary
+ * @param progress Displays the progress of the restore
+ * @param out Stream for the listing and summary
  * @return The process exit code if a command ran (caller should exit):
  *         0 on success (and always for a dry run), 2 if a restore left
  *         conflicts or failures behind or could not tidy up the run.
@@ -51,6 +53,7 @@ bool runMetricsReview(const cxxopts::ParseResult& opts);
  */
 std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
                                       const Config& cfg,
+                                      Progress& progress,
                                       std::ostream& out);
 
 } // namespace tools::dups

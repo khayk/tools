@@ -11,6 +11,7 @@ set(TEST_SRCS
     MenuTest.cpp
     NodeTest.cpp
     RestoreTest.cpp
+    StagePrinterTest.cpp
     UtilsTest.cpp
 )
 

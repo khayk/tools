@@ -10,9 +10,6 @@ namespace fs = std::filesystem;
 
 namespace tools::dups {
 
-// @todo:hayk - reconsider presence of this class as part of progress callback
-class Node;
-
 struct DupEntry
 {
     fs::path file;
@@ -30,17 +27,30 @@ struct Options
 {
     size_t minSizeBytes {};
     size_t maxSizeBytes {std::numeric_limits<size_t>::max()};
+    unsigned threads {}; // threads hashing the files, 0 uses all CPUs
 };
 
 enum class Stage : uint8_t
 {
-    Prepare,
-    Calculate
+    Scan,     // looking for files
+    Prepare,  // reading file sizes
+    Screen,   // hashing the beginning of the files
+    Calculate, // hashing the full files
+};
+
+/// What is done so far in a single stage of the detection
+struct StageInfo
+{
+    Stage stage {};
+    size_t files {};
+    size_t totalFiles {}; // not known while scanning
+    size_t bytes {}; // used only by the stage hashing the full files
+    size_t totalBytes {};
 };
 
 using FileCallback = std::function<void(const fs::path&)>;
 using DupGroupCallback = std::function<bool(const DupGroup&)>;
-using ProgressCallback = std::function<void(const Stage, const Node*, size_t)>;
+using ProgressCallback = std::function<void(const StageInfo&)>;
 
 extern const ProgressCallback& defaultProgressCallback;
 

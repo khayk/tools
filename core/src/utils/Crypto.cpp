@@ -129,7 +129,9 @@ std::string md5(std::string_view data)
     return out;
 }
 
-std::string fileSha256(const fs::path& file, std::uintmax_t maxBytes)
+std::string fileSha256(const fs::path& file,
+                       std::uintmax_t maxBytes,
+                       const BytesReadCallback& onRead)
 {
     std::ifstream in(file, std::ios::in | std::ios::binary);
 
@@ -141,8 +143,7 @@ std::string fileSha256(const fs::path& file, std::uintmax_t maxBytes)
             s);
     }
 
-    constexpr const std::size_t bufferSize {static_cast<unsigned long long>(1UL)
-                                            << 12};
+    constexpr std::size_t bufferSize = std::size_t {64} * 1024;
     std::array<char, bufferSize> buffer {};
     std::array<unsigned char, EVP_MAX_MD_SIZE> hash {};
 
@@ -170,6 +171,11 @@ std::string fileSha256(const fs::path& file, std::uintmax_t maxBytes)
             throw std::runtime_error("Digest update failed");
         }
         remaining -= got;
+
+        if (onRead)
+        {
+            onRead(got);
+        }
     }
 
     uint32_t mdLen = 0;
@@ -180,11 +186,6 @@ std::string fileSha256(const fs::path& file, std::uintmax_t maxBytes)
     hexadecimal(std::span(hash.data(), mdLen), out);
 
     return out;
-}
-
-std::string fileSha256(const fs::path& file)
-{
-    return fileSha256(file, std::numeric_limits<std::uintmax_t>::max());
 }
 
 void encodeBase64(std::string_view byteSeq, std::string& base64Seq)

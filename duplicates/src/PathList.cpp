@@ -89,7 +89,7 @@ PathsPersister::~PathsPersister()
 
 void PathsPersister::load()
 {
-    spdlog::info("Loading files from: {}", filePath_);
+    spdlog::trace("Loading files from: {}", filePath_);
     core::file::readLines(filePath_, [&](const std::string& line) {
         if (!line.empty())
         {

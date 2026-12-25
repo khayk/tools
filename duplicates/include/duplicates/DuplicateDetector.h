@@ -42,10 +42,8 @@ private:
     // that avoids hashing the bulk of the input.
     MapBySize groupBySize(const Options& opts) const;
 
-    // Drops size groups holding a single file (a unique size has no duplicate)
-    // and accumulates the total byte volume left to hash into outstandingSize,
-    // used to drive Stage::Calculate progress.
-    static void pruneUniqueSizes(MapBySize& bySize, size_t& outstandingSize);
+    // Drops size groups holding a single file (a unique size has no duplicate).
+    static void pruneUniqueSizes(MapBySize& bySize);
 
     // Confirms duplicates among the same-size candidates and records each
     // content-identical set into grps_, the single source of truth for groups.
@@ -53,7 +51,7 @@ private:
     // that avoids fully reading files differing early, then an authoritative
     // full-file SHA-256 on the survivors.
     void buildHashGroups(const MapBySize& bySize,
-                         size_t outstandingSize,
+                         unsigned threads,
                          const ProgressCallback& cb);
 
     // Collapses hard links (paths sharing a device+inode) to a single
@@ -64,17 +62,5 @@ private:
     NodePtr root_;
     MapByHash grps_;
 };
-
-constexpr std::string_view stage2str(Stage stage)
-{
-    switch (stage)
-    {
-        case Stage::Prepare:
-            return "Prepare";
-        case Stage::Calculate:
-            return "Calculate";
-    }
-    return "Unknown";
-}
 
 } // namespace tools::dups

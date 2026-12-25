@@ -60,6 +60,12 @@ public:
     size_t maxFileSizeBytes() const noexcept;
     void setMaxFileSizeBytes(size_t bytes);
 
+    /// Number of threads hashing the files, 0 uses all CPUs
+    unsigned threads() const noexcept;
+
+    /// Throws if the count exceeds the number of CPUs
+    void setThreads(unsigned count);
+
     std::chrono::milliseconds updateFrequency() const noexcept;
     void setUpdateFrequency(std::chrono::milliseconds freq);
 
@@ -85,6 +91,7 @@ private:
     fs::path logFilename_;
     size_t minFileSizeBytes_ {};
     size_t maxFileSizeBytes_ {};
+    unsigned threads_ {};
     std::chrono::milliseconds updateFrequency_ {};
     bool skipDetection_ {false};
     bool dryRun_ {false};
@@ -94,5 +101,8 @@ void logConfig(const Config& cfg);
 
 void applyDefaults(Config& cfg);
 void applyOverrides(const fs::path& cfgFile, Config& cfg);
+
+/// Throws if any scan, keep or delete directory is not an existing directory.
+void validateDirs(const Config& cfg);
 
 } // namespace tools::dups

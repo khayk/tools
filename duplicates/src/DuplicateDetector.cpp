@@ -4,10 +4,10 @@
 #include <core/utils/Parallel.h>
 #include <spdlog/spdlog.h>
 #include <algorithm>
-#include <atomic>
+#include <map>
 #include <mutex>
 #include <string>
-#include <system_error>
+#include <utility>
 #include <vector>
 
 namespace tools::dups {
@@ -21,115 +21,76 @@ using NodeVec = std::vector<const Node*>;
 // full read.
 constexpr std::size_t PREFIX_BYTES = std::size_t {16} * 1024;
 
-bool tryGetSha256(const Node* node, std::string& sha256)
+// Combines the work done by several threads in a single stage.
+class StageProgress
 {
-    try
+public:
+    StageProgress(const StageInfo& info, const ProgressCallback& cb)
+        : info_(info)
+        , cb_(cb)
     {
-        sha256 = node->sha256();
-        return true;
-    }
-    catch (const std::system_error& se)
-    {
-        spdlog::error("std::system_error: {}", se.what());
-    }
-    catch (const std::exception& e)
-    {
-        spdlog::error("std::exception: {}", e.what());
     }
 
-    return false;
-}
-
-bool tryGetPrefixSha256(const Node* node, std::string& sha256)
-{
-    try
+    void add(size_t files, size_t bytes)
     {
-        sha256 = node->prefixSha256(PREFIX_BYTES);
-        return true;
-    }
-    catch (const std::system_error& se)
-    {
-        spdlog::error("std::system_error: {}", se.what());
-    }
-    catch (const std::exception& e)
-    {
-        spdlog::error("std::exception: {}", e.what());
+        const std::scoped_lock lock(mutex_);
+        info_.files += files;
+        info_.bytes += bytes;
+        cb_(info_);
     }
 
-    return false;
-}
+private:
+    StageInfo info_;
+    const ProgressCallback& cb_;
+    std::mutex mutex_;
+};
 
-// Splits each input bucket into sub-buckets that agree on hashFn, dropping any
-// sub-bucket left with fewer than two files. The expensive hashing runs in
-// parallel across every candidate; the regrouping afterwards is cheap and
-// serial. Each input bucket is assumed to already share a single file size, so
-// a hash match can only mean identical content.
+// Hashes the files in parallel and returns, in the same order, only those having
+// another file with the same size and hash. Files that can't be read are dropped.
 //
-// hashFn(node, out) returns true and fills `out` on success, or false to drop
-// the node. progressFn(node) runs once per hashed node and must be thread-safe.
-template <typename HashFn, typename ProgressFn>
-std::vector<NodeVec> refineByHash(const std::vector<NodeVec>& buckets,
-                                  HashFn hashFn,
-                                  ProgressFn progressFn)
+// hashFn(node) returns the hash and must be thread-safe.
+template <typename HashFn>
+NodeVec keepSameHash(const NodeVec& files,
+                     unsigned threads,
+                     StageProgress& progress,
+                     HashFn hashFn)
 {
-    // Flatten candidates, remembering which bucket each came from. Buckets are
-    // emitted contiguously, so the regrouping below can walk them in one pass.
-    NodeVec cand;
-    std::vector<std::size_t> bucketOf;
-    for (std::size_t b = 0; b < buckets.size(); ++b)
-    {
-        for (const Node* node : buckets[b])
+    std::vector<std::string> hashes(files.size());
+
+    const auto hashFile = [&](size_t i) {
+        try
         {
-            cand.push_back(node);
-            bucketOf.push_back(b);
+            hashes[i] = hashFn(files[i]);
+        }
+        catch (const std::exception& e)
+        {
+            spdlog::error("Skipping a file: {}", e.what());
+        }
+        progress.add(1, 0);
+    };
+    core::parallelFor(files.size(), hashFile, threads);
+
+    std::map<std::pair<size_t, std::string_view>, size_t> counts;
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        ++counts[{files[i]->size(), hashes[i]}];
+    }
+
+    NodeVec same;
+    for (size_t i = 0; i < files.size(); ++i)
+    {
+        if (!hashes[i].empty() && counts[{files[i]->size(), hashes[i]}] > 1)
+        {
+            same.push_back(files[i]);
         }
     }
 
-    std::vector<std::string> digests(cand.size());
-    std::vector<char> ok(cand.size(), 0);
-
-    core::parallelFor(cand.size(), [&](std::size_t i) {
-        if (hashFn(cand[i], digests[i]))
-        {
-            ok[i] = 1;
-        }
-        progressFn(cand[i]);
-    });
-
-    std::vector<NodeVec> refined;
-    std::unordered_map<std::string_view, NodeVec> sub;
-
-    std::size_t i = 0;
-    while (i < cand.size())
-    {
-        const std::size_t b = bucketOf[i];
-        sub.clear();
-
-        for (; i < cand.size() && bucketOf[i] == b; ++i)
-        {
-            if (ok[i])
-            {
-                // The key borrows digests[i], stable until this function returns.
-                sub[digests[i]].push_back(cand[i]);
-            }
-        }
-
-        for (auto& [digest, nodes] : sub)
-        {
-            if (nodes.size() >= 2)
-            {
-                refined.push_back(std::move(nodes));
-            }
-        }
-    }
-
-    return refined;
+    return same;
 }
 
 } // namespace
 
-const ProgressCallback& defaultProgressCallback =
-    [](const Stage, const Node*, size_t) {};
+const ProgressCallback& defaultProgressCallback = [](const StageInfo&) {};
 
 DuplicateDetector::DuplicateDetector()
 {
@@ -168,8 +129,9 @@ void DuplicateDetector::detect(const Options& opts, const ProgressCallback& cb)
         return;
     }
 
-    root_->update([i = 0UL, totalFiles, &cb](const Node* node) mutable {
-        cb(Stage::Prepare, node, ++i * 100 / totalFiles);
+    StageProgress reading({.stage = Stage::Prepare, .totalFiles = totalFiles}, cb);
+    root_->update([&reading](const Node*) {
+        reading.add(1, 0);
     });
 
     // bySize is a transient size index: files of differing size can never be
@@ -177,10 +139,9 @@ void DuplicateDetector::detect(const Options& opts, const ProgressCallback& cb)
     // It is intentionally local - grps_ is the single source of truth for groups.
     MapBySize bySize = groupBySize(opts);
 
-    size_t outstandingSize = 0;
-    pruneUniqueSizes(bySize, outstandingSize);
+    pruneUniqueSizes(bySize);
 
-    buildHashGroups(bySize, outstandingSize, cb);
+    buildHashGroups(bySize, opts.threads, cb);
 
     collapseHardLinks();
 }
@@ -201,67 +162,56 @@ DuplicateDetector::MapBySize DuplicateDetector::groupBySize(const Options& opts)
     return bySize;
 }
 
-void DuplicateDetector::pruneUniqueSizes(MapBySize& bySize, size_t& outstandingSize)
+void DuplicateDetector::pruneUniqueSizes(MapBySize& bySize)
 {
     // Files with a unique size can be quickly excluded
-    std::erase_if(bySize, [&outstandingSize](const auto& vt) {
-        const Nodes& nodes = vt.second;
-        if (nodes.size() < 2)
-        {
-            return true;
-        }
-        outstandingSize += nodes.size() * nodes[0]->size();
-        return false;
+    std::erase_if(bySize, [](const auto& vt) {
+        return vt.second.size() < 2;
     });
 }
 
 void DuplicateDetector::buildHashGroups(const MapBySize& bySize,
-                                        size_t outstandingSize,
+                                        unsigned threads,
                                         const ProgressCallback& cb)
 {
-    // Seed the buckets with the size groups: each already holds >= 2 files that
-    // share one common size.
-    std::vector<Nodes> buckets;
-    buckets.reserve(bySize.size());
-    for (const auto& [sz, nodes] : bySize)
+    Nodes files;
+    for (const auto& [size, nodes] : bySize)
     {
-        buckets.push_back(nodes);
+        files.insert(files.end(), nodes.begin(), nodes.end());
     }
-
-    // Progress is reported from worker threads, so serialise the callback and
-    // accumulate hashed bytes atomically. outstandingSize is the combined full
-    // size of all candidates; the screening pass reads only a prefix of each, so
-    // the running percentage is clamped to 100.
-    std::atomic<size_t> processed {0};
-    std::mutex cbMutex;
-    auto report = [&](const Node* node, size_t bytes) {
-        const size_t done =
-            processed.fetch_add(bytes, std::memory_order_relaxed) + bytes;
-        const size_t percent =
-            outstandingSize != 0 ? std::min<size_t>(done * 100 / outstandingSize, 100)
-                                 : 100;
-        const std::scoped_lock lock(cbMutex);
-        cb(Stage::Calculate, node, percent);
-    };
 
     // Stage A: cheap prefix screening. Files that differ within their first
     // PREFIX_BYTES are ruled out here without ever being read in full - the
-    // decisive win for large media that merely share a size.
-    buckets = refineByHash(buckets, tryGetPrefixSha256, [&](const Node* node) {
-        report(node, std::min<size_t>(node->size(), PREFIX_BYTES));
+    // decisive win for large media that merely share a size. The reads are equally
+    // small, so progress counts files.
+    StageProgress screening({.stage = Stage::Screen, .totalFiles = files.size()}, cb);
+    files = keepSameHash(files, threads, screening, [](const Node* node) {
+        return node->prefixSha256(PREFIX_BYTES);
     });
 
-    // Stage B: authoritative full-file SHA-256 on the survivors. tryGetSha256
-    // also warms each node's cached hash, which enumGroups() reuses.
-    buckets = refineByHash(buckets, tryGetSha256, [&](const Node* node) {
-        report(node, node->size());
-    });
-
-    // Every surviving bucket is a confirmed duplicate group, keyed by its now
-    // cached full hash (a string_view into the front node's stable sha256_).
-    for (auto& bucket : buckets)
+    // Stage B: authoritative full-file SHA-256 on the survivors, progress counts
+    // the bytes read as well.
+    size_t totalBytes = 0;
+    for (const Node* node : files)
     {
-        grps_.emplace(bucket.front()->sha256(), std::move(bucket));
+        totalBytes += node->size();
+    }
+
+    StageProgress hashing({.stage = Stage::Calculate,
+                           .totalFiles = files.size(),
+                           .totalBytes = totalBytes},
+                          cb);
+    files = keepSameHash(files, threads, hashing, [&](const Node* node) {
+        return node->sha256([&](size_t bytes) {
+            hashing.add(0, bytes);
+        });
+    });
+
+    // The survivors are confirmed duplicates. Their hashes are cached by now, the
+    // keys refer to the stable sha256_ of the first node in each group.
+    for (const Node* node : files)
+    {
+        grps_[node->sha256()].push_back(node);
     }
 }
 

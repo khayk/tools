@@ -6,7 +6,10 @@
 #include <core/utils/Log.h>
 #include <core/utils/LogCapture.h>
 
+#include <algorithm>
 #include <chrono>
+#include <stdexcept>
+#include <thread>
 
 namespace tools::dups {
 
@@ -147,6 +150,21 @@ TEST(ConfigTest, UpdateFrequency)
     EXPECT_EQ(cfg.updateFrequency(), std::chrono::milliseconds(250));
 }
 
+TEST(ConfigTest, ThreadsAreLimitedByCpus)
+{
+    Config cfg("/data", "/cache");
+    const auto cpus = std::max(1U, std::thread::hardware_concurrency());
+
+    cfg.setThreads(cpus);
+    EXPECT_EQ(cfg.threads(), cpus);
+
+    EXPECT_THROW(cfg.setThreads(cpus + 1), std::invalid_argument);
+    EXPECT_EQ(cfg.threads(), cpus);
+
+    cfg.setThreads(0);
+    EXPECT_EQ(cfg.threads(), 0U);
+}
+
 TEST(ConfigTest, SkipDetectionAndDryRun)
 {
     Config cfg("/data", "/cache");
@@ -235,6 +253,7 @@ TEST(ConfigTest, ApplyOverridesReadsTomlValues)
     core::file::write(cfgFile,
                       "min_file_size_bytes = 2048\n"
                       "max_file_size_bytes = 999999\n"
+                      "threads = 1\n"
                       "dry_run = false\n"
                       "scan_directories = [\"/tmp/scans\"]\n"
                       "exclusion_patterns = [\"pattern\"]\n"
@@ -251,6 +270,7 @@ TEST(ConfigTest, ApplyOverridesReadsTomlValues)
 
     EXPECT_EQ(cfg.minFileSizeBytes(), 2048U);
     EXPECT_EQ(cfg.maxFileSizeBytes(), 999'999U);
+    EXPECT_EQ(cfg.threads(), 1U);
     EXPECT_FALSE(cfg.dryRun());
     EXPECT_EQ(cfg.scanDirs().size(), 1U);
     EXPECT_EQ(cfg.exclusionPatterns().size(), 1U);
@@ -325,6 +345,43 @@ TEST(ConfigTest, ApplyOverridesReportsMalformedToml)
     applyDefaults(cfg);
     EXPECT_THROW(applyOverrides(cfgFile, cfg), std::exception);
     EXPECT_TRUE(capture.contains("Invalid TOML in config file"));
+}
+
+// ─── validateDirs ────────────────────────────────────────────────────────────
+
+TEST(ConfigTest, ValidateDirsAcceptsExistingDirs)
+{
+    core::file::TempDir tmp("cfg-dirs-test");
+    Config cfg("/data", "/cache");
+    EXPECT_NO_THROW(validateDirs(cfg));
+
+    cfg.addScanDir(tmp.path());
+    cfg.addDirToKeepFrom(tmp.path());
+    cfg.addDirToDeleteFrom(tmp.path());
+    EXPECT_NO_THROW(validateDirs(cfg));
+}
+
+TEST(ConfigTest, ValidateDirsRejectsMissingDirs)
+{
+    core::file::TempDir tmp("cfg-dirs-test");
+    const auto missing = tmp.path() / "missing";
+    const auto file = tmp.path() / "file.txt";
+    core::file::write(file, "text");
+
+    Config scan("/data", "/cache");
+    scan.setScanDirs({tmp.path(), missing});
+    EXPECT_THROW(validateDirs(scan), std::runtime_error);
+
+    scan.setScanDirs({file});
+    EXPECT_THROW(validateDirs(scan), std::runtime_error);
+
+    Config keep("/data", "/cache");
+    keep.addDirToKeepFrom(missing);
+    EXPECT_THROW(validateDirs(keep), std::runtime_error);
+
+    Config del("/data", "/cache");
+    del.addDirToDeleteFrom(missing);
+    EXPECT_THROW(validateDirs(del), std::runtime_error);
 }
 
 // ─── logConfig ───────────────────────────────────────────────────────────────

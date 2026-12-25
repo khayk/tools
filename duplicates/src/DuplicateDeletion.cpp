@@ -48,7 +48,8 @@ void displayPaths(const std::string_view desc, const Paths& paths, std::ostream&
     size_t i = 0;
     for (const auto& path : paths.paths())
     {
-        out << "    " << std::setw(2) << ++i << ". " << path << '\n';
+        out << "    " << std::setw(2) << ++i << ". "
+            << std::quoted(core::file::path2s(path)) << '\n';
     }
 
     if (paths.paths().empty())
@@ -127,7 +128,8 @@ void displayPathOptions(std::ostream& out, const PathsVec& paths)
     {
         if (i < maxVisible - 1 || i == paths.size() - 1)
         {
-            out << std::setw(width + 1) << (i + 1) << ": " << paths[i] << '\n';
+            out << std::setw(width + 1) << (i + 1) << ": "
+                << std::quoted(core::file::path2s(paths[i])) << '\n';
         }
         else if (i == maxVisible - 1)
         {

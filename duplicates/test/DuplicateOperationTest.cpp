@@ -7,6 +7,9 @@
 #include <core/utils/File.h>
 #include <core/utils/LogCapture.h>
 #include <filesystem>
+#include <sstream>
+#include <string>
+#include <vector>
 
 using namespace core;
 
@@ -84,6 +87,32 @@ TEST_F(DuplicateOperationTest, DetectDuplicatesFindsDuplicateGroups)
 
     EXPECT_EQ(detector.numGroups(), 2);
     EXPECT_FALSE(oss.str().empty());
+}
+
+TEST_F(DuplicateOperationTest, EachStageLeavesItsFinalStateOnOwnLine)
+{
+    DuplicateDetector detector;
+    std::ostringstream oss;
+    Progress prg(&oss, std::chrono::hours(1));
+
+    cfg.addScanDir(scanDir);
+    writeFiles(scanDir);
+
+    scanDirectories(cfg, detector, prg);
+    detectDuplicates(cfg, detector, prg);
+
+    std::vector<std::string> lines;
+    std::istringstream iss(oss.str());
+    for (std::string line; std::getline(iss, line);)
+    {
+        lines.push_back(line);
+    }
+
+    ASSERT_EQ(lines.size(), 4U);
+    EXPECT_TRUE(lines[0].contains("Scanned"));
+    EXPECT_TRUE(lines[1].contains("Read sizes"));
+    EXPECT_TRUE(lines[2].contains("Compared starts"));
+    EXPECT_TRUE(lines[3].contains("Hashed"));
 }
 
 TEST_F(DuplicateOperationTest, OutputFilesSkipsWhenPathEmpty)

@@ -8,9 +8,13 @@
 #include <core/utils/Str.h>
 #include <core/utils/Sys.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
+#include <map>
 #include <queue>
+#include <set>
+#include <thread>
 #include <unordered_map>
 #include "duplicates/IDuplicates.h"
 #include "duplicates/Progress.h"
@@ -388,7 +392,11 @@ TEST(DuplicateDetectorTest, Progress)
     }
 
     EXPECT_EQ(totalCalls, 3);
-    EXPECT_EQ(oss.str(), "Test progress 1\rTest progress 2\rTest progress 3\r");
+    // Each line is cut to the terminal width and erases the rest of the previous one
+    EXPECT_EQ(oss.str(),
+              "\x1b[?7lTest progress 1\x1b[?7h\x1b[K\r"
+              "\x1b[?7lTest progress 2\x1b[?7h\x1b[K\r"
+              "\x1b[?7lTest progress 3\x1b[?7h\x1b[K\r");
 
     progress.setFrequency(std::chrono::milliseconds(100));
     oss.str("");
@@ -400,6 +408,112 @@ TEST(DuplicateDetectorTest, Progress)
 
     EXPECT_EQ(totalCalls, 3);
     EXPECT_EQ(oss.str(), "");
+
+    // The final state is displayed regardless of the frequency
+    progress.finish([](std::ostream& os) {
+        os << "Done";
+    });
+    EXPECT_EQ(oss.str(), "Done\x1b[K\n");
+}
+
+TEST(DuplicateDetectorTest, EachStageReportsAllTheWork)
+{
+    file::TempDir data("dups-stages");
+    constexpr size_t mb = 1024UL * 1024;
+
+    // Same size but different start: ruled out by screening, never read in full
+    for (char c = 'a'; c < 'f'; ++c)
+    {
+        file::write(data.path() / std::string(1, c), std::string(2 * mb, c));
+    }
+    file::write(data.path() / "big1", std::string(3 * mb, 'x'));
+    file::write(data.path() / "big2", std::string(3 * mb, 'x'));
+    file::write(data.path() / "small1", "small");
+    file::write(data.path() / "small2", "small");
+
+    DuplicateDetector dd;
+    for (const auto& e : fs::directory_iterator(data.path()))
+    {
+        dd.addFile(e.path());
+    }
+
+    std::map<Stage, std::vector<StageInfo>> updates;
+    dd.detect(Options {}, [&](const StageInfo& info) {
+        updates[info.stage].push_back(info);
+    });
+
+    EXPECT_EQ(dd.numGroups(), 2U);
+    for (const auto stage : {Stage::Prepare, Stage::Screen, Stage::Calculate})
+    {
+        ASSERT_FALSE(updates[stage].empty());
+        EXPECT_TRUE(std::ranges::is_sorted(updates[stage], {}, &StageInfo::files));
+        EXPECT_TRUE(std::ranges::is_sorted(updates[stage], {}, &StageInfo::bytes));
+
+        const auto& last = updates[stage].back();
+        EXPECT_EQ(last.files, last.totalFiles);
+        EXPECT_EQ(last.bytes, last.totalBytes);
+    }
+
+    EXPECT_EQ(updates[Stage::Prepare].back().totalFiles, 9U);
+    EXPECT_EQ(updates[Stage::Screen].back().totalFiles, 9U);
+
+    // Only the duplicates are read in full, reporting while being read
+    EXPECT_EQ(updates[Stage::Calculate].back().totalFiles, 4U);
+    EXPECT_EQ(updates[Stage::Calculate].back().totalBytes, 6 * mb + 10);
+    EXPECT_GT(updates[Stage::Calculate].size(), 8U);
+}
+
+TEST(DuplicateDetectorTest, StageCompletesWhenFilesCannotBeRead)
+{
+    file::TempDir data("dups-missing");
+    DuplicateDetector dd;
+    dd.addFile(data.path() / "missing1");
+    dd.addFile(data.path() / "missing2");
+
+    StageInfo last;
+    dd.detect(Options {}, [&](const StageInfo& info) {
+        last = info;
+    });
+
+    EXPECT_EQ(dd.numGroups(), 0U);
+    EXPECT_EQ(last.stage, Stage::Screen);
+    EXPECT_EQ(last.files, 2U);
+    EXPECT_EQ(last.totalFiles, 2U);
+}
+
+TEST(DuplicateDetectorTest, EmptyFilesAreDuplicates)
+{
+    // There are no bytes to hash, so the progress has a total of zero
+    file::TempDir data("dups-empty");
+    file::write(data.path() / "a", "");
+    file::write(data.path() / "b", "");
+
+    DuplicateDetector dd;
+    dd.addFile(data.path() / "a");
+    dd.addFile(data.path() / "b");
+    dd.detect(Options {}, defaultProgressCallback);
+
+    EXPECT_EQ(dd.numGroups(), 1U);
+}
+
+TEST(DuplicateDetectorTest, SingleThreadHashesOnTheCallingThread)
+{
+    file::TempDir data("dups-threads");
+    DuplicateDetector dd;
+    for (int i = 0; i < 50; ++i)
+    {
+        const auto path = data.path() / std::to_string(i);
+        file::write(path, "same content");
+        dd.addFile(path);
+    }
+
+    std::set<std::thread::id> threads;
+    dd.detect(Options {.threads = 1}, [&](const StageInfo&) {
+        threads.insert(std::this_thread::get_id());
+    });
+
+    EXPECT_EQ(dd.numGroups(), 1U);
+    EXPECT_EQ(threads, std::set {std::this_thread::get_id()});
 }
 
 } // namespace tools::dups

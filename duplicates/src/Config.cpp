@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <format>
 #include <stdexcept>
+#include <thread>
 
 using namespace std::literals;
 using std::chrono::milliseconds;
@@ -261,6 +262,26 @@ void Config::setMaxFileSizeBytes(size_t bytes)
     maxFileSizeBytes_ = bytes;
 }
 
+unsigned Config::threads() const noexcept
+{
+    return threads_;
+}
+
+void Config::setThreads(unsigned count)
+{
+    // The number of CPUs is reported as 0 when it is not known
+    const auto cpus = std::max(1U, std::thread::hardware_concurrency());
+    if (count > cpus)
+    {
+        throw std::invalid_argument(
+            std::format("The number of threads must be between 0 and {}, given: {}",
+                        cpus,
+                        count));
+    }
+
+    threads_ = count;
+}
+
 std::chrono::milliseconds Config::updateFrequency() const noexcept
 {
     return updateFrequency_;
@@ -299,6 +320,7 @@ void applyDefaults(Config& cfg)
 {
     cfg.setMinFileSizeBytes(1UL);
     cfg.setMaxFileSizeBytes(10UL * 1024 * 1024 * 1024);
+    cfg.setThreads(0);
     cfg.setUpdateFrequency(std::chrono::milliseconds(100));
     cfg.setAllFilesPath("all.txt");
     cfg.setIgnFilesPath("ignored.txt");
@@ -328,6 +350,7 @@ void logConfig(const Config& cfg)
     spdlog::trace(pattern, "Cache directory", cfg.cacheDir());
     spdlog::trace(pattern, "Min file size bytes", cfg.minFileSizeBytes());
     spdlog::trace(pattern, "Max file size bytes", cfg.maxFileSizeBytes());
+    spdlog::trace(pattern, "Threads (0 - all CPUs)", cfg.threads());
     spdlog::trace(pattern, "Dry run", cfg.dryRun());
     // spdlog::trace(pattern, "Exclusion patterns", concat(cfg.exclusionPatterns, ",
     // "));
@@ -346,7 +369,7 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
         return;
     }
 
-    spdlog::info("Overriding config from file: {}", cfgFile);
+    spdlog::trace("Overriding config from file: {}", cfgFile);
 
     toml::table config;
     try
@@ -411,6 +434,7 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
         config["min_file_size_bytes"].value_or(cfg.minFileSizeBytes()));
     cfg.setMaxFileSizeBytes(
         config["max_file_size_bytes"].value_or(cfg.maxFileSizeBytes()));
+    cfg.setThreads(config["threads"].value_or(cfg.threads()));
     cfg.setUpdateFrequency(milliseconds(
         config["update_freq_ms"].value_or(cfg.updateFrequency().count())));
 
@@ -430,6 +454,24 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
     }
 
     cfg.setDryRun(config["dry_run"].value_or(cfg.dryRun()));
+}
+
+void validateDirs(const Config& cfg)
+{
+    const auto check = [](std::string_view kind, const std::vector<fs::path>& dirs) {
+        for (const auto& dir : dirs)
+        {
+            if (!fs::is_directory(dir))
+            {
+                throw std::runtime_error(
+                    std::format("The {} directory does not exist: '{}'", kind, dir));
+            }
+        }
+    };
+
+    check("scan", cfg.scanDirs());
+    check("keep", cfg.dirsToKeepFrom());
+    check("delete", cfg.dirsToDeleteFrom());
 }
 
 } // namespace tools::dups

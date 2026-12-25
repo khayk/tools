@@ -64,6 +64,15 @@ TEST_F(SilentConfig, ScanDirOption)
     EXPECT_EQ(cfg.scanDirs().size(), 2U);
 }
 
+TEST_F(SilentConfig, ScanDirSwallowingDryRunIsRejected)
+{
+    // cxxopts takes "--dry-run" as the directory, leaving dry run off.
+    auto result = parse({"duplicates", "--scan-dir", "--dry-run"});
+    populateConfig(result, cfg);
+    EXPECT_FALSE(cfg.dryRun());
+    EXPECT_THROW(validateDirs(cfg), std::runtime_error);
+}
+
 TEST_F(SilentConfig, DryRunOption)
 {
     auto result = parse({"duplicates", "--dry-run"});
@@ -92,6 +101,15 @@ TEST_F(SilentConfig, MaxSizeOption)
     auto result = parse({"duplicates", "--max-size", "1000000"});
     populateConfig(result, cfg);
     EXPECT_EQ(cfg.maxFileSizeBytes(), 1'000'000U);
+}
+
+TEST_F(SilentConfig, ThreadsOption)
+{
+    populateConfig(parse({"duplicates"}), cfg);
+    EXPECT_EQ(cfg.threads(), 0U);
+
+    populateConfig(parse({"duplicates", "--threads", "1"}), cfg);
+    EXPECT_EQ(cfg.threads(), 1U);
 }
 
 TEST_F(SilentConfig, UpdateFreqOption)
@@ -185,7 +203,8 @@ protected:
     std::optional<int> run(std::vector<const char*> args)
     {
         args.insert(args.begin(), "duplicates");
-        return runRestoreCommands(parse(std::move(args)), cfg_, out_);
+        Progress progress(nullptr);
+        return runRestoreCommands(parse(std::move(args)), cfg_, progress, out_);
     }
 };
 

@@ -33,7 +33,8 @@ fs::path makeLogFilename(std::string_view appName)
 void configureLogger(const fs::path& logsDir,
                      const fs::path& logFilename,
                      spdlog::level::level_enum logLevel,
-                     ConsoleStream consoleStream)
+                     ConsoleStream consoleStream,
+                     spdlog::level::level_enum consoleLevel)
 {
     namespace sinks = spdlog::sinks;
     namespace level = spdlog::level;
@@ -47,7 +48,7 @@ void configureLogger(const fs::path& logsDir,
     {
         consoleSink = std::make_shared<sinks::stdout_color_sink_mt>();
     }
-    consoleSink->set_level(logLevel);
+    consoleSink->set_level(consoleLevel);
     consoleSink->set_pattern("%^[%L] %v%$");
 
     auto fileSink = std::make_shared<sinks::basic_file_sink_mt>(
@@ -96,11 +97,12 @@ void removeOldLogs(const fs::path& logsDir, std::string_view appName, size_t kee
 
 void logBuildInfo(std::string_view version,
                   std::string_view commitSha,
-                  std::string_view buildTime)
+                  std::string_view buildTime,
+                  spdlog::level::level_enum level)
 {
-    spdlog::info("Version:    {}", version);
-    spdlog::info("Commit SHA: {}", commitSha);
-    spdlog::info("Build time: {}", buildTime);
+    spdlog::log(level, "Version:    {}", version);
+    spdlog::log(level, "Commit SHA: {}", commitSha);
+    spdlog::log(level, "Build time: {}", buildTime);
 }
 
 MuteLogger::MuteLogger()

@@ -26,8 +26,11 @@ min_file_size_bytes = 1024
 # Ignore files larger then this (10 Gb)
 max_file_size_bytes = 10737418240
 
+# Number of threads hashing the files, up to the number of CPUs. Value 0 uses all
+threads = 0
+
 # Frequency of the duplicate detection updates, it controls how frequently the application
-# should report about the detection progress. Value 0 disables updates
+# should report about the detection progress. Value 0 shows every update
 update_freq_ms = 100
 
 # File to dump paths of all scanned files
