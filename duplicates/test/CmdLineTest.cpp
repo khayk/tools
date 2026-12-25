@@ -108,8 +108,11 @@ TEST_F(SilentConfig, ThreadsOption)
     populateConfig(parse({"duplicates"}), cfg);
     EXPECT_EQ(cfg.threads(), 0U);
 
-    populateConfig(parse({"duplicates", "--threads", "3"}), cfg);
-    EXPECT_EQ(cfg.threads(), 3U);
+    populateConfig(parse({"duplicates", "--threads", "1"}), cfg);
+    EXPECT_EQ(cfg.threads(), 1U);
+
+    EXPECT_THROW(populateConfig(parse({"duplicates", "--threads", "-1"}), cfg),
+                 std::invalid_argument);
 }
 
 TEST_F(SilentConfig, UpdateFreqOption)

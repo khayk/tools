@@ -4,6 +4,7 @@
 #include <regex>
 #include <filesystem>
 #include <chrono>
+#include <cstdint>
 
 namespace fs = std::filesystem;
 
@@ -62,7 +63,9 @@ public:
 
     /// Number of threads hashing the files, 0 uses all CPUs
     unsigned threads() const noexcept;
-    void setThreads(unsigned count);
+
+    /// Throws if the count is negative or exceeds the number of CPUs
+    void setThreads(int64_t count);
 
     std::chrono::milliseconds updateFrequency() const noexcept;
     void setUpdateFrequency(std::chrono::milliseconds freq);
