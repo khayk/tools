@@ -358,7 +358,7 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
         return;
     }
 
-    spdlog::info("Overriding config from file: {}", cfgFile);
+    spdlog::trace("Overriding config from file: {}", cfgFile);
 
     toml::table config;
     try

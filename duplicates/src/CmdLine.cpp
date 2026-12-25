@@ -185,6 +185,8 @@ void defineOptions(cxxopts::Options& opts)
         ("restore", "Restore the files deleted by a run: 'latest' or a run id",
             cxxopts::value<std::string>())
 
+        ("verbose", "Show all log messages on the console")
+
         ("v,version", "Print version information")
 
         ("h,help", "Print usage");

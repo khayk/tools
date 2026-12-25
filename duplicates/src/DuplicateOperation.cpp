@@ -1,17 +1,13 @@
 
 #include <duplicates/DuplicateOperation.h>
 #include <duplicates/DuplicateDetector.h>
+#include <duplicates/StagePrinter.h>
 #include <duplicates/Utils.h>
 #include <core/utils/FmtExt.h>
-#include <core/utils/Str.h>
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <algorithm>
 #include <format>
-
-using namespace std::literals;
-using core::str::humanizeBytes;
-using core::str::humanizeDuration;
 
 namespace tools::dups {
 
@@ -21,21 +17,18 @@ void scanDirectories(const Config& cfg,
                      Progress& progress)
 {
     StopWatch sw;
-    size_t numFiles = 0;
-    const auto print = [&numFiles](std::ostream& os) {
-        os << "Scanning: " << numFiles << " files";
-    };
+    StageInfo info {.stage = Stage::Scan};
 
     for (const auto& scanDir : cfg.scanDirs())
     {
         const auto srcDir = fs::path(scanDir).lexically_normal();
-        spdlog::info("Scanning directory: '{}'", srcDir);
+        spdlog::trace("Scanning directory: '{}'", srcDir);
 
         core::file::enumPathsRecursive(
             srcDir,
             cfg.exclusionPatterns(),
-            [&numFiles, &detector, &progress, &print](const auto& p,
-                                                      const std::error_code& ec) {
+            [&info, &sw, &detector, &progress](const auto& p,
+                                               const std::error_code& ec) {
                 if (ec)
                 {
                     spdlog::error("Error: '{}' while processing path: '{}'",
@@ -47,66 +40,22 @@ void scanDirectories(const Config& cfg,
                 if (fs::is_regular_file(p))
                 {
                     detector.addFile(p);
-                    ++numFiles;
-                    progress.update(print);
+                    ++info.files;
+                    progress.update([&](std::ostream& os) {
+                        printStage(info, sw.elapsed(), os);
+                    });
                 }
             });
     }
 
-    progress.finish(print);
-    spdlog::info("Discovered files: {}", detector.numFiles());
+    progress.finish([&](std::ostream& os) {
+        printStageDone(info, sw.elapsed(), os);
+    });
+    spdlog::trace("Discovered files: {}", detector.numFiles());
     spdlog::trace("Scanning took: {} ms", sw.elapsedMs());
     spdlog::trace("Nodes: {}", detector.root()->nodesCount());
 }
 
-
-void printStage(const StageInfo& info,
-                std::chrono::milliseconds elapsed,
-                std::ostream& os)
-{
-    // A file may grow after its size was read, hence done can exceed total
-    const auto percent = [](size_t done, size_t total) {
-        return done >= total ? size_t {100} : done * 100 / total;
-    };
-
-    os << stage2str(info.stage) << ": ";
-
-    if (info.totalBytes == 0)
-    {
-        os << std::format("{} / {} files ({}%)",
-                          info.files,
-                          info.totalFiles,
-                          percent(info.files, info.totalFiles));
-        return;
-    }
-
-    os << std::format("{} / {} ({}%), {} / {} files",
-                      humanizeBytes(info.bytes),
-                      humanizeBytes(info.totalBytes),
-                      percent(info.bytes, info.totalBytes),
-                      info.files,
-                      info.totalFiles);
-
-    // Too early to tell the speed
-    if (elapsed < 1s)
-    {
-        return;
-    }
-
-    const size_t speed = info.bytes * 1000 / static_cast<size_t>(elapsed.count());
-    os << std::format(", {}/s", humanizeBytes(speed));
-
-    if (speed == 0 || info.bytes >= info.totalBytes)
-    {
-        return;
-    }
-
-    const std::chrono::seconds left((info.totalBytes - info.bytes) / speed);
-    if (left > 0s)
-    {
-        os << std::format(", {} left", humanizeDuration(left));
-    }
-}
 
 void detectDuplicates(const Config& cfg,
                       IDuplicateDetector& detector,
@@ -126,18 +75,18 @@ void detectDuplicates(const Config& cfg,
     spdlog::trace("Detecting duplicates...");
     StopWatch stageSw;
     detector.detect(opts, [&](const StageInfo& info) {
-        const auto print = [&](std::ostream& os) {
-            printStage(info, stageSw.elapsed(), os);
-        };
-
         if (info.files < info.totalFiles)
         {
-            progress.update(print);
+            progress.update([&](std::ostream& os) {
+                printStage(info, stageSw.elapsed(), os);
+            });
             return;
         }
 
         // The stage is over, the next one starts from here
-        progress.finish(print);
+        progress.finish([&](std::ostream& os) {
+            printStageDone(info, stageSw.elapsed(), os);
+        });
         stageSw.restart();
     });
 
@@ -165,7 +114,7 @@ void outputFiles(const fs::path& allFiles, const DuplicateDetector& detector)
     }
 
     util::outputTree(detector.root(), outf);
-    spdlog::info("Dumped {} files", detector.numFiles());
+    spdlog::trace("Dumped {} files", detector.numFiles());
 }
 
 void reportDuplicates(const fs::path& reportPath, const IDuplicateGroups& detector)
@@ -199,10 +148,9 @@ void reportDuplicates(const fs::path& reportPath, const IDuplicateGroups& detect
         return true;
     });
 
-    spdlog::info("Detected {} duplicates groups", detector.numGroups());
-    spdlog::info("All groups combined have: {} files", totalFiles);
-    spdlog::info("In other words: {} duplicate files",
-                 totalFiles - detector.numGroups());
+    spdlog::info("Found {} duplicate files in {} groups",
+                 totalFiles - detector.numGroups(),
+                 detector.numGroups());
 }
 
 } // namespace tools::dups

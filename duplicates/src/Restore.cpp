@@ -272,10 +272,10 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
     }
 
     const auto entries = readJournal(journal);
-    spdlog::info("{} {} entries from: {}",
-                 opts.dryRun ? "Checking" : "Restoring",
-                 entries.size(),
-                 runDir);
+    spdlog::trace("{} {} entries from: {}",
+                  opts.dryRun ? "Checking" : "Restoring",
+                  entries.size(),
+                  runDir);
 
     RestoreReport report;
     size_t done = 0;
@@ -316,13 +316,13 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
         }
     }
 
-    spdlog::info("Restored: {}, identical: {}, conflicts: {}, missing: {}, "
-                 "failed: {}",
-                 report.restored.size(),
-                 report.identical.size(),
-                 report.conflicts.size(),
-                 report.missing.size(),
-                 report.failed.size());
+    spdlog::trace("Restored: {}, identical: {}, conflicts: {}, missing: {}, "
+                  "failed: {}",
+                  report.restored.size(),
+                  report.identical.size(),
+                  report.conflicts.size(),
+                  report.missing.size(),
+                  report.failed.size());
 
     return report;
 }

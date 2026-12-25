@@ -28,17 +28,6 @@ void scanDirectories(const Config& cfg,
 void outputFiles(const fs::path& allFiles, const DuplicateDetector& detector);
 
 /**
- * @brief Print a single line telling what is done and what is left in the stage
- *
- * @param info    The state of the stage
- * @param elapsed Time since the beginning of the stage
- * @param os      The stream to print to
- */
-void printStage(const StageInfo& info,
-                std::chrono::milliseconds elapsed,
-                std::ostream& os);
-
-/**
  * @brief Scan directories based on configuration
  *
  * @param cfg      The configuration containing directories to scan and other settings

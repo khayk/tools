@@ -17,9 +17,10 @@ bool isUserInteractive() noexcept;
 bool isOutputRedirected() noexcept;
 
 /**
- * @brief Make the terminal interpret ANSI escape codes, needed only on Windows
+ * @brief Make the terminal interpret ANSI escape codes and UTF-8, needed only on
+ *        Windows
  */
-void enableAnsiOutput() noexcept;
+void prepareTerminal() noexcept;
 
 std::string errorDescription(uint64_t code);
 

@@ -17,9 +17,9 @@ bool isOutputRedirected() noexcept
     return isatty(STDOUT_FILENO) == 0;
 }
 
-void enableAnsiOutput() noexcept
+void prepareTerminal() noexcept
 {
-    // Terminals interpret the escape codes by default
+    // Terminals interpret both by default
 }
 
 std::string errorDescription(uint64_t code)

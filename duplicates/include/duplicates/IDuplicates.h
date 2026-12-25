@@ -32,6 +32,7 @@ struct Options
 
 enum class Stage : uint8_t
 {
+    Scan,     // looking for files
     Prepare,  // reading file sizes
     Screen,   // hashing the beginning of the files
     Calculate, // hashing the full files
@@ -42,7 +43,7 @@ struct StageInfo
 {
     Stage stage {};
     size_t files {};
-    size_t totalFiles {};
+    size_t totalFiles {}; // not known while scanning
     size_t bytes {}; // used only by the stage hashing the full files
     size_t totalBytes {};
 };

@@ -15,6 +15,7 @@ set(LIB_SRCS
     src/Node.cpp
     src/PathList.cpp
     src/Restore.cpp
+    src/StagePrinter.cpp
     src/Utils.cpp
 )
 

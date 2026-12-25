@@ -211,6 +211,21 @@ TEST_F(LogConfigureTests, ConfigureLoggerDefaultsToTrace)
     EXPECT_EQ(spdlog::default_logger()->level(), spdlog::level::trace);
 }
 
+TEST_F(LogConfigureTests, ConfigureLoggerAppliesConsoleLevel)
+{
+    configureLogger(tempDir().path(),
+                    "console_level.log",
+                    spdlog::level::trace,
+                    ConsoleStream::Stdout,
+                    spdlog::level::info);
+
+    // The console gets less than the file
+    const auto& sinks = spdlog::default_logger()->sinks();
+    ASSERT_EQ(sinks.size(), 2U);
+    EXPECT_EQ(sinks[0]->level(), spdlog::level::info);
+    EXPECT_EQ(sinks[1]->level(), spdlog::level::trace);
+}
+
 TEST_F(LogConfigureTests, ConfigureLoggerAppliesLevel)
 {
     configureLogger(tempDir().path(), "custom_level.log", spdlog::level::warn);

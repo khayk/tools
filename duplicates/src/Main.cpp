@@ -71,14 +71,20 @@ int main(int argc, const char* argv[])
         }
 
         Config cfg(core::dirs::config(), core::dirs::cache());
-        configureLogger(cfg.logDir(), cfg.logFilename());
+        configureLogger(cfg.logDir(),
+                        cfg.logFilename(),
+                        spdlog::level::trace,
+                        core::utl::ConsoleStream::Stdout,
+                        result.contains("verbose") ? spdlog::level::trace
+                                                   : spdlog::level::info);
         appLog.emplace("",
-                       spdlog::level::info,
+                       spdlog::level::trace,
                        std::format("{:-^80s}", "> START <"),
                        std::format("{:-^80s}\n", "> END <"));
         core::utl::logBuildInfo(BuildInfo::Version,
                                 BuildInfo::CommitSHA,
-                                BuildInfo::Timestamp);
+                                BuildInfo::Timestamp,
+                                spdlog::level::trace);
 
         if (runMetricsReview(result))
         {
@@ -89,7 +95,7 @@ int main(int argc, const char* argv[])
         logConfig(cfg);
 
         // Progress rewrites a single line, which only makes sense on a terminal
-        core::sys::enableAnsiOutput();
+        core::sys::prepareTerminal();
         Progress progress(core::sys::isOutputRedirected() ? nullptr : &std::cout,
                           cfg.updateFrequency());
 

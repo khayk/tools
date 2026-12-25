@@ -98,6 +98,7 @@ duplicates [options]
 | `--update-freq <ms>` | `100` | Progress update frequency; `0` shows every update. No progress is shown when the output is redirected |
 | `--list-runs` | | List the runs whose deletions can be restored |
 | `--restore <run>` | | Restore a run's deletions: `latest` or a run id |
+| `--verbose` | | Show all log messages on the console; the log file always has them |
 | `-v, --version` | | Print version, commit and build time |
 | `-h, --help` | | Print usage |
 
@@ -201,7 +202,7 @@ deletion once more.
 
 ## Output files
 
-Written to the platform cache directory (printed at startup):
+Written to the platform cache directory (printed with `--verbose`):
 
 | File | Contents |
 |---|---|

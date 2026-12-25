@@ -63,18 +63,4 @@ private:
     MapByHash grps_;
 };
 
-constexpr std::string_view stage2str(Stage stage)
-{
-    switch (stage)
-    {
-        case Stage::Prepare:
-            return "Reading sizes";
-        case Stage::Screen:
-            return "Comparing file starts";
-        case Stage::Calculate:
-            return "Hashing";
-    }
-    return "Unknown";
-}
-
 } // namespace tools::dups

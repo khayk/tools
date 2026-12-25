@@ -44,7 +44,7 @@ bool isOutputRedirected() noexcept
     return GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode) == 0;
 }
 
-void enableAnsiOutput() noexcept
+void prepareTerminal() noexcept
 {
     const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD mode = 0;
@@ -52,6 +52,7 @@ void enableAnsiOutput() noexcept
     if (GetConsoleMode(out, &mode) != 0)
     {
         SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+        SetConsoleOutputCP(CP_UTF8);
     }
 }
 
