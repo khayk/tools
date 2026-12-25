@@ -8,7 +8,7 @@
 
 #include <algorithm>
 #include <iterator>
-#include "core/utils/Str.h"
+#include <regex>
 
 #include <spdlog/spdlog.h>
 
@@ -40,6 +40,32 @@ bool findPath(const PathsSet& delDirs, const fs::path& path)
     });
 };
 
+
+// The lists contradict each other about such a file, only the user can decide
+bool isInBothLists(const fs::path& file, DeletionContext& ctx)
+{
+    const auto dir = file.parent_path();
+    return findPath(ctx.keepFromPaths().paths(), dir) &&
+           findPath(ctx.deleteFromPaths().paths(), dir);
+}
+
+// Returns true if `file` is next to `original` and its name differs only by a copy
+// marker at the end: "name (1)", "name(1)", "name copy", "name_copy", "namecopy"
+bool isCopyOf(const fs::path& original, const fs::path& file)
+{
+    if (file.parent_path() != original.parent_path() ||
+        file.extension() != original.extension())
+    {
+        return false;
+    }
+
+    static const std::regex marker(R"( *(\(\d+\)|_?copy))");
+    const auto originalName = core::file::path2s(original.stem());
+    const auto name = core::file::path2s(file.stem());
+
+    return name.starts_with(originalName) &&
+           std::regex_match(name.substr(originalName.size()), marker);
+}
 
 template <typename Paths>
 void displayPaths(const std::string_view desc, const Paths& paths, std::ostream& out)
@@ -283,62 +309,28 @@ bool deduceTheOneToKeep(const IDeletionStrategy& strategy,
     return true;
 }
 
-bool isDuplicateNamingPattern(const IDeletionStrategy& strategy, PathsVec& files)
+// Keeps the original and deletes the others if all of them are clearly its copies
+bool deduceTheOriginal(const IDeletionStrategy& strategy, PathsVec& files)
 {
-    if (2 > files.size())
+    if (files.size() < 2)
     {
         return false;
     }
 
-    // find the file with a shortest name
-    auto it = files.begin();
-    auto shortest = it->stem();
-    for (auto it2 = files.begin(); it2 != files.end(); ++it2)
+    // Every copy has a longer name than the original
+    auto original = std::ranges::min_element(files, {}, [](const auto& file) {
+        return file.stem().native().size();
+    });
+
+    for (auto it = files.begin(); it != files.end(); ++it)
     {
-        auto tmp = (*it2).stem();
-        if (shortest.native().size() > tmp.native().size())
+        if (it != original && !isCopyOf(*original, *it))
         {
-            shortest = tmp;
-            it = it2;
+            return false;
         }
     }
 
-    const auto& ss = shortest.native();
-    std::regex r(R"((\(\d+\)|_copy|copy)$)");
-
-    for (const auto& file : files)
-    {
-        auto tmp = file.stem();
-        if (tmp != shortest)
-        {
-            auto p = tmp.native().find(ss);
-            if (p != 0)
-            {
-                return false;
-            }
-
-            const auto& ns = tmp.native();
-#ifdef _WIN32
-            std::string_view sv(core::str::ws2s(ns));
-#else
-            std::string_view sv(ns);
-#endif
-            sv.remove_prefix(ss.size());
-
-            if (sv.size() < 2)
-            {
-                return false;
-            }
-
-            sv = core::str::trim(sv);
-            if (!std::regex_search(std::string(sv), r))
-            {
-                return false;
-            }
-        }
-    }
-
-    std::iter_swap(it, std::prev(files.end()));
+    std::iter_swap(original, std::prev(files.end()));
     files.pop_back();
     deleteFiles(strategy, files);
 
@@ -347,18 +339,18 @@ bool isDuplicateNamingPattern(const IDeletionStrategy& strategy, PathsVec& files
 
 Flow deleteInteractively(PathsVec& files, DeletionContext& ctx)
 {
-    // Try automatic resolution first
-    if (deduceTheOneToKeep(ctx.strategy(), files, ctx.keepFromPaths()))
-    {
-        return Flow::Done;
-    }
+    const bool contradictory = std::ranges::any_of(files, [&ctx](const auto& file) {
+        return isInBothLists(file, ctx);
+    });
 
-    // From these name.txt, name(1).txt, name(2).txt ... only name.txt will be
-    // preserved
+    // Try automatic resolution first: keep the only file from the keep paths, or
+    // from name.txt, name(1).txt, name(2).txt ... only name.txt. Ask if in doubt.
     // @todo:hayk - if pattern emerges that tells we need to run various checks based
     // on different conditions, we might use template method design pattern to delegate
     // the decision to user defined logic
-    if (isDuplicateNamingPattern(ctx.strategy(), files))
+    if (!contradictory &&
+        (deduceTheOneToKeep(ctx.strategy(), files, ctx.keepFromPaths()) ||
+         deduceTheOriginal(ctx.strategy(), files)))
     {
         return Flow::Done;
     }
@@ -529,7 +521,8 @@ private:
                 continue;
             }
 
-            if (findPath(ctx_.deleteFromPaths().paths(), e.file.parent_path()))
+            if (findPath(ctx_.deleteFromPaths().paths(), e.file.parent_path()) &&
+                !isInBothLists(e.file, ctx_))
             {
                 autoDelete_.push_back(e.file);
             }

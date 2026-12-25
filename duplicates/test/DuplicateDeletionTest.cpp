@@ -223,7 +223,7 @@ TEST_F(DuplicateDeletionTest, DeleteFilesInteractively_KeepPaths_MultipleMatches
 }
 
 
-TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_NumberedSuffix_KeepsOriginal)
+TEST_F(DuplicateDeletionTest, NamedAsCopies_NumberedSuffix_KeepsOriginal)
 {
     // file.txt is the original; (1) and (2) copies must be deleted automatically
     PathsVec files {"file.txt", "file (1).txt", "file (2).txt"};
@@ -235,7 +235,7 @@ TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_NumberedSuffix_KeepsOrigi
     EXPECT_TRUE(files.empty());
 }
 
-TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_OriginalNotFirst_KeepsOriginal)
+TEST_F(DuplicateDeletionTest, NamedAsCopies_OriginalNotFirst_KeepsOriginal)
 {
     // Original (shortest stem) is in the middle; function must still identify it
     PathsVec files {"file (1).txt", "file.txt", "file (2).txt"};
@@ -247,7 +247,7 @@ TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_OriginalNotFirst_KeepsOri
     EXPECT_TRUE(files.empty());
 }
 
-TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_UnderscoreCopySuffix_KeepsOriginal)
+TEST_F(DuplicateDeletionTest, NamedAsCopies_UnderscoreCopySuffix_KeepsOriginal)
 {
     // _copy suffix must be recognised and the copy deleted
     PathsVec files {"document.txt", "document_copy.txt"};
@@ -258,7 +258,7 @@ TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_UnderscoreCopySuffix_Keep
     EXPECT_TRUE(files.empty());
 }
 
-TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_CopySuffix_KeepsOriginal)
+TEST_F(DuplicateDeletionTest, NamedAsCopies_CopySuffix_KeepsOriginal)
 {
     // bare "copy" suffix (no underscore) must also be recognised
     PathsVec files {"file.txt", "filecopy.txt"};
@@ -269,7 +269,7 @@ TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_CopySuffix_KeepsOriginal)
     EXPECT_TRUE(files.empty());
 }
 
-TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_UnrelatedNames_FallsThrough)
+TEST_F(DuplicateDeletionTest, NamedAsCopies_UnrelatedNames_FallsThrough)
 {
     // Different base names — pattern not recognised, interactive menu shown instead
     MuteLogger mute;
@@ -280,6 +280,37 @@ TEST_F(DuplicateDeletionTest, IsDuplicateNamingPattern_UnrelatedNames_FallsThrou
     in.str("q\n");
     EXPECT_EQ(deleteInteractively(files, ctx), Flow::Quit);
     EXPECT_EQ(files.size(), 2);
+}
+
+TEST_F(DuplicateDeletionTest, NamedAsCopies_AsksIfInDoubt)
+{
+    MuteLogger mute;
+    EXPECT_CALL(strategy, remove(testing::_)).Times(0);
+
+    const std::vector<PathsVec> groups {
+        // The same name in different directories
+        {"2017/photo.jpg", "Album/photo.jpg", "Backup/photo.jpg"},
+        // A copy in another directory
+        {"Work/doc.txt", "Private/doc (1).txt"},
+        // Different extensions
+        {"scan.jpg", "scan.png"},
+        // The name has more than a copy marker
+        {"IMG.jpg", "IMG vacation (2).jpg"},
+        // Only one of the others is a copy
+        {"file.txt", "file (1).txt", "other.txt"},
+        // The original is not among the files
+        {"file (1).txt", "file (2).txt"}};
+
+    for (auto files : groups)
+    {
+        SCOPED_TRACE(files.front().string());
+        const auto count = files.size();
+
+        in.clear();
+        in.str("q\n");
+        EXPECT_EQ(deleteInteractively(files, ctx), Flow::Quit);
+        EXPECT_EQ(files.size(), count);
+    }
 }
 
 TEST_F(DuplicateDeletionTest, DeleteFilesInteractively_ConsecutiveCalls)
@@ -423,6 +454,39 @@ TEST_F(DuplicateDeletionTest, DeleteDuplicates_ExpectedFilesAllInSafeDirs)
     deleteDuplicates(groups, ctx);
 
     EXPECT_FALSE(oss.str().empty());
+}
+
+TEST_F(DuplicateDeletionTest, DeleteDuplicates_AsksIfListsContradict)
+{
+    MuteLogger mute;
+    MockDuplicateGroups groups;
+
+    ctx.keepFromPaths().add(fs::path {"photos"});
+    ctx.deleteFromPaths().add(fs::path {"photos/old"});
+    ctx.deleteFromPaths().add(fs::path {"trash"});
+
+    // photos/old is in both lists
+    const std::vector<PathsVec> groupVec {{"misc/a.txt", "photos/old/a.txt"},
+                                          {"photos/b.txt", "photos/old/b.txt"},
+                                          {"photos/old/c.txt", "trash/c.txt"}};
+
+    EXPECT_CALL(groups, numGroups()).Times(1);
+    EXPECT_CALL(groups, enumGroups(testing::_))
+        .WillOnce([&groupVec](const DupGroupCallback& cb) {
+            emulateDupGroups(groupVec, cb);
+        });
+
+    // The user keeps the first file of the first two groups, the third one is clear
+    EXPECT_CALL(strategy, remove(fs::path("photos/old/a.txt"))).Times(1);
+    EXPECT_CALL(strategy, remove(fs::path("photos/old/b.txt"))).Times(1);
+    EXPECT_CALL(strategy, remove(fs::path("trash/c.txt"))).Times(1);
+    in.str("1\n1\n");
+
+    deleteDuplicates(groups, ctx);
+
+    // Both groups were asked about
+    EXPECT_TRUE(out.str().contains("misc/a.txt"));
+    EXPECT_TRUE(out.str().contains("photos/b.txt"));
 }
 
 TEST_F(DuplicateDeletionTest, DeleteDuplicates_ExpectedFilesSelectively)

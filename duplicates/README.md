@@ -127,10 +127,14 @@ duplicates \
 
 - **`dirs_to_keep_from`** / `--keep-path`: if a duplicate group has exactly one file matching a keep path, the rest are deleted automatically.
 - **`dirs_to_delete_from`** / `--delete-path`: files inside a delete path are deleted automatically, as long as the group also has a file outside those paths. If all of them are inside, this rule deletes nothing and the other rules decide.
-- If neither rule matches but the files are named as copies of one another, such as
-  `photo.jpg`, `photo (1).jpg` and `photo_copy.jpg`, the one with the shortest name is
-  kept and the rest are deleted **without asking**.
-- Otherwise, the tool prompts for each group.
+- If a file is in both a keep path and a delete path, the tool doesn't delete it by
+  these rules, it prompts instead.
+- If neither rule matches but all the others are clearly copies of one file, such as
+  `photo (1).jpg` and `photo_copy.jpg` next to `photo.jpg`, the original is kept and the
+  copies are deleted **without asking**. They must be in the same directory, have the
+  same extension, and differ only by `(1)`, `copy` or `_copy` at the end of the name.
+- Otherwise, the tool prompts for each group. For example, files with the same name in
+  different directories are never resolved by their names.
 - `--dry-run` logs what *would* be deleted without touching anything.
 
 How each duplicate group is resolved:
@@ -138,14 +142,16 @@ How each duplicate group is resolved:
 ```mermaid
 flowchart TD
     start(["Duplicate group"]) --> ignored["Leave out ignored files"]
-    ignored --> allDel{"Are all files in<br/>delete paths?"}
+    ignored --> allDel{"Are all files only<br/>in delete paths?"}
     allDel -- yes --> more
-    allDel -- no --> auto["Delete the files<br/>in delete paths"] --> more{"More than one<br/>file left?"}
+    allDel -- no --> auto["Delete the files only<br/>in delete paths"] --> more{"More than one<br/>file left?"}
     more -- no --> done(["Next group"])
-    more -- yes --> keep{"Is exactly one file<br/>in a keep path?"}
+    more -- yes --> both{"Is any file in both a keep<br/>and a delete path?"}
+    both -- yes --> ask
+    both -- no --> keep{"Is exactly one file<br/>in a keep path?"}
     keep -- yes --> keepOne["Keep it, delete the rest"] --> done
-    keep -- no --> names{"Are the others named as copies?<br/>name (1), name_copy"}
-    names -- yes --> keepShort["Keep the shortest name,<br/>delete the rest"] --> done
+    keep -- no --> names{"Are the others clearly copies?<br/>same directory, name (1), name_copy"}
+    names -- yes --> keepShort["Keep the original,<br/>delete the copies"] --> done
     names -- no --> ask{"Ask the user"}
     ask -- "pick a number" --> keepPick["Keep that file,<br/>delete the rest"] --> done
     ask -- ignore --> ign["Remember the files as ignored"] --> done
