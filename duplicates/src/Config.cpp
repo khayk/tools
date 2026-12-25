@@ -432,4 +432,22 @@ void applyOverrides(const fs::path& cfgFile, Config& cfg)
     cfg.setDryRun(config["dry_run"].value_or(cfg.dryRun()));
 }
 
+void validateDirs(const Config& cfg)
+{
+    const auto check = [](std::string_view kind, const std::vector<fs::path>& dirs) {
+        for (const auto& dir : dirs)
+        {
+            if (!fs::is_directory(dir))
+            {
+                throw std::runtime_error(
+                    std::format("The {} directory does not exist: '{}'", kind, dir));
+            }
+        }
+    };
+
+    check("scan", cfg.scanDirs());
+    check("keep", cfg.dirsToKeepFrom());
+    check("delete", cfg.dirsToDeleteFrom());
+}
+
 } // namespace tools::dups

@@ -97,6 +97,9 @@ duplicates [options]
 | `-v, --version` | | Print version, commit and build time |
 | `-h, --help` | | Print usage |
 
+Every scan, keep and delete directory must exist, whether it comes from the command
+line or the config file; otherwise the tool exits with code `1` before scanning.
+
 ### Examples
 
 ```bash

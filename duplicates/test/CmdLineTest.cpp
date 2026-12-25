@@ -64,6 +64,15 @@ TEST_F(SilentConfig, ScanDirOption)
     EXPECT_EQ(cfg.scanDirs().size(), 2U);
 }
 
+TEST_F(SilentConfig, ScanDirSwallowingDryRunIsRejected)
+{
+    // cxxopts takes "--dry-run" as the directory, leaving dry run off.
+    auto result = parse({"duplicates", "--scan-dir", "--dry-run"});
+    populateConfig(result, cfg);
+    EXPECT_FALSE(cfg.dryRun());
+    EXPECT_THROW(validateDirs(cfg), std::runtime_error);
+}
+
 TEST_F(SilentConfig, DryRunOption)
 {
     auto result = parse({"duplicates", "--dry-run"});

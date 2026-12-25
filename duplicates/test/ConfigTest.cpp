@@ -327,6 +327,43 @@ TEST(ConfigTest, ApplyOverridesReportsMalformedToml)
     EXPECT_TRUE(capture.contains("Invalid TOML in config file"));
 }
 
+// ─── validateDirs ────────────────────────────────────────────────────────────
+
+TEST(ConfigTest, ValidateDirsAcceptsExistingDirs)
+{
+    core::file::TempDir tmp("cfg-dirs-test");
+    Config cfg("/data", "/cache");
+    EXPECT_NO_THROW(validateDirs(cfg));
+
+    cfg.addScanDir(tmp.path());
+    cfg.addDirToKeepFrom(tmp.path());
+    cfg.addDirToDeleteFrom(tmp.path());
+    EXPECT_NO_THROW(validateDirs(cfg));
+}
+
+TEST(ConfigTest, ValidateDirsRejectsMissingDirs)
+{
+    core::file::TempDir tmp("cfg-dirs-test");
+    const auto missing = tmp.path() / "missing";
+    const auto file = tmp.path() / "file.txt";
+    core::file::write(file, "text");
+
+    Config scan("/data", "/cache");
+    scan.setScanDirs({tmp.path(), missing});
+    EXPECT_THROW(validateDirs(scan), std::runtime_error);
+
+    scan.setScanDirs({file});
+    EXPECT_THROW(validateDirs(scan), std::runtime_error);
+
+    Config keep("/data", "/cache");
+    keep.addDirToKeepFrom(missing);
+    EXPECT_THROW(validateDirs(keep), std::runtime_error);
+
+    Config del("/data", "/cache");
+    del.addDirToDeleteFrom(missing);
+    EXPECT_THROW(validateDirs(del), std::runtime_error);
+}
+
 // ─── logConfig ───────────────────────────────────────────────────────────────
 
 TEST(ConfigTest, LogConfigEmitsExpectedFields)

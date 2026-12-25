@@ -93,6 +93,10 @@ int main(int argc, const char* argv[])
             return *exitCode;
         }
 
+        // Also catches a flag swallowed as a value, e.g. '--scan-dir --dry-run',
+        // which would otherwise start a real run.
+        validateDirs(cfg);
+
         DuplicateDetector detector;
         Progress progress(&std::cout, cfg.updateFrequency());
 

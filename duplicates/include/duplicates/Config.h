@@ -95,4 +95,7 @@ void logConfig(const Config& cfg);
 void applyDefaults(Config& cfg);
 void applyOverrides(const fs::path& cfgFile, Config& cfg);
 
+/// Throws if any scan, keep or delete directory is not an existing directory.
+void validateDirs(const Config& cfg);
+
 } // namespace tools::dups
