@@ -194,7 +194,8 @@ protected:
     std::optional<int> run(std::vector<const char*> args)
     {
         args.insert(args.begin(), "duplicates");
-        return runRestoreCommands(parse(std::move(args)), cfg_, out_);
+        Progress progress(nullptr);
+        return runRestoreCommands(parse(std::move(args)), cfg_, progress, out_);
     }
 };
 

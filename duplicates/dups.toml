@@ -27,7 +27,7 @@ min_file_size_bytes = 1024
 max_file_size_bytes = 10737418240
 
 # Frequency of the duplicate detection updates, it controls how frequently the application
-# should report about the detection progress. Value 0 disables updates
+# should report about the detection progress. Value 0 shows every update
 update_freq_ms = 100
 
 # File to dump paths of all scanned files

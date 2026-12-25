@@ -37,6 +37,24 @@ std::wstring activeUserName()
     return userNameBySessionId(WTSGetActiveConsoleSessionId());
 }
 
+bool isOutputRedirected() noexcept
+{
+    // Fails when the output is not a console
+    DWORD mode = 0;
+    return GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &mode) == 0;
+}
+
+void enableAnsiOutput() noexcept
+{
+    const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+
+    if (GetConsoleMode(out, &mode) != 0)
+    {
+        SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+}
+
 bool isUserInteractive() noexcept
 {
     bool interactiveUser = true;

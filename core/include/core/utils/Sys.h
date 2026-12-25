@@ -10,6 +10,17 @@ std::wstring activeUserName();
 
 bool isUserInteractive() noexcept;
 
+/**
+ * @brief Tells whether the standard output goes to a file or a pipe instead of a
+ *        terminal
+ */
+bool isOutputRedirected() noexcept;
+
+/**
+ * @brief Make the terminal interpret ANSI escape codes, needed only on Windows
+ */
+void enableAnsiOutput() noexcept;
+
 std::string errorDescription(uint64_t code);
 
 std::string constructErrorMsg(std::string_view message, uint64_t errorCode);

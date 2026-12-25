@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <cassert>
+#include <limits>
 
 namespace fs = std::filesystem;
 
@@ -71,11 +72,13 @@ uint16_t Node::depth() const noexcept
     return depth_;
 }
 
-const std::string& Node::sha256() const
+const std::string& Node::sha256(const core::crypto::BytesReadCallback& onRead) const
 {
     if (sha256_.empty())
     {
-        sha256_ = core::crypto::fileSha256(fullPath());
+        sha256_ = core::crypto::fileSha256(fullPath(),
+                                           std::numeric_limits<std::uintmax_t>::max(),
+                                           onRead);
     }
 
     return sha256_;

@@ -2,6 +2,8 @@
 
 #include <string>
 #include <filesystem>
+#include <functional>
+#include <limits>
 #include <cstdint>
 #include <span>
 
@@ -57,30 +59,26 @@ void md5(std::string_view data, std::string& out);
 std::string md5(std::string_view data);
 
 
-/**
- * @brief Calculate SHA256 of the file.
- *
- * @param filePath The path to the file.
- *
- * @return SHA256 of the file.
- */
-std::string fileSha256(const fs::path& file);
-
+/// Receives the number of bytes read since the previous call.
+using BytesReadCallback = std::function<void(size_t)>;
 
 /**
- * @brief Calculate SHA256 over at most the first @p maxBytes bytes of the file.
+ * @brief Calculate SHA256 of the file, or of its first @p maxBytes bytes.
  *
- * Useful as a cheap screening hash: differing files usually differ within their
- * first few kilobytes, so a prefix hash rules them out without reading the whole
- * (potentially multi-gigabyte) file. For files no larger than @p maxBytes the
- * result equals fileSha256(file).
+ * A limited hash is useful as a cheap screening: differing files usually differ
+ * within their first few kilobytes, so a prefix hash rules them out without reading
+ * the whole (potentially multi-gigabyte) file.
  *
  * @param file     The path to the file.
- * @param maxBytes Maximum number of leading bytes to hash.
+ * @param maxBytes Maximum number of leading bytes to hash, the whole file by default.
+ * @param onRead   Optional, called after each chunk is hashed.
  *
- * @return SHA256 of the leading @p maxBytes bytes of the file.
+ * @return SHA256 of the file or its prefix.
  */
-std::string fileSha256(const fs::path& file, std::uintmax_t maxBytes);
+std::string fileSha256(
+    const fs::path& file,
+    std::uintmax_t maxBytes = std::numeric_limits<std::uintmax_t>::max(),
+    const BytesReadCallback& onRead = {});
 
 
 /**

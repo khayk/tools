@@ -8,8 +8,10 @@
 #include <core/utils/Str.h>
 #include <core/utils/Sys.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <limits>
+#include <map>
 #include <queue>
 #include <unordered_map>
 #include "duplicates/IDuplicates.h"
@@ -388,7 +390,11 @@ TEST(DuplicateDetectorTest, Progress)
     }
 
     EXPECT_EQ(totalCalls, 3);
-    EXPECT_EQ(oss.str(), "Test progress 1\rTest progress 2\rTest progress 3\r");
+    // Each update erases what is left of the previous line
+    EXPECT_EQ(oss.str(),
+              "Test progress 1\x1b[K\r"
+              "Test progress 2\x1b[K\r"
+              "Test progress 3\x1b[K\r");
 
     progress.setFrequency(std::chrono::milliseconds(100));
     oss.str("");
@@ -400,6 +406,63 @@ TEST(DuplicateDetectorTest, Progress)
 
     EXPECT_EQ(totalCalls, 3);
     EXPECT_EQ(oss.str(), "");
+
+    progress.clear();
+    EXPECT_EQ(oss.str(), "\x1b[K");
+}
+
+TEST(DuplicateDetectorTest, EachHashingStageEndsAtHundredPercent)
+{
+    file::TempDir data("dups-stages");
+    constexpr size_t mb = 1024UL * 1024;
+
+    // Same size but different start: ruled out by screening, never read in full
+    for (char c = 'a'; c < 'f'; ++c)
+    {
+        file::write(data.path() / std::string(1, c), std::string(2 * mb, c));
+    }
+    file::write(data.path() / "big1", std::string(3 * mb, 'x'));
+    file::write(data.path() / "big2", std::string(3 * mb, 'x'));
+    file::write(data.path() / "small1", "small");
+    file::write(data.path() / "small2", "small");
+
+    DuplicateDetector dd;
+    for (const auto& e : fs::directory_iterator(data.path()))
+    {
+        dd.addFile(e.path());
+    }
+
+    std::map<Stage, std::vector<size_t>> percents;
+    dd.detect(Options {}, [&](Stage stage, const Node*, size_t percent) {
+        percents[stage].push_back(percent);
+    });
+
+    EXPECT_EQ(dd.numGroups(), 2U);
+    for (const auto stage : {Stage::Prepare, Stage::Screen, Stage::Calculate})
+    {
+        ASSERT_FALSE(percents[stage].empty());
+        EXPECT_TRUE(std::ranges::is_sorted(percents[stage]));
+        EXPECT_EQ(percents[stage].back(), 100U);
+    }
+
+    // One report per screened file; large files also report while being read
+    EXPECT_EQ(percents[Stage::Screen].size(), 9U);
+    EXPECT_GT(percents[Stage::Calculate].size(), 4U);
+}
+
+TEST(DuplicateDetectorTest, EmptyFilesAreDuplicates)
+{
+    // There are no bytes to hash, so the progress has a total of zero
+    file::TempDir data("dups-empty");
+    file::write(data.path() / "a", "");
+    file::write(data.path() / "b", "");
+
+    DuplicateDetector dd;
+    dd.addFile(data.path() / "a");
+    dd.addFile(data.path() / "b");
+    dd.detect(Options {}, defaultProgressCallback);
+
+    EXPECT_EQ(dd.numGroups(), 1U);
 }
 
 } // namespace tools::dups

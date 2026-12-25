@@ -34,8 +34,9 @@ struct Options
 
 enum class Stage : uint8_t
 {
-    Prepare,
-    Calculate
+    Prepare,  // reading file sizes
+    Screen,   // hashing the beginning of the files
+    Calculate, // hashing the full files
 };
 
 using FileCallback = std::function<void(const fs::path&)>;

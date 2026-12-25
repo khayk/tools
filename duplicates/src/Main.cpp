@@ -88,7 +88,12 @@ int main(int argc, const char* argv[])
         populateConfig(result, cfg);
         logConfig(cfg);
 
-        if (const auto exitCode = runRestoreCommands(result, cfg, std::cout))
+        // Progress rewrites a single line, which only makes sense on a terminal
+        core::sys::enableAnsiOutput();
+        Progress progress(core::sys::isOutputRedirected() ? nullptr : &std::cout,
+                          cfg.updateFrequency());
+
+        if (const auto exitCode = runRestoreCommands(result, cfg, progress, std::cout))
         {
             return *exitCode;
         }
@@ -98,7 +103,6 @@ int main(int argc, const char* argv[])
         validateDirs(cfg);
 
         DuplicateDetector detector;
-        Progress progress(&std::cout, cfg.updateFrequency());
 
         scanDirectories(cfg, detector, progress);
         outputFiles(cfg.allFilesPath(), detector);

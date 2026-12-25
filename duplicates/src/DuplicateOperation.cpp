@@ -15,6 +15,7 @@ void scanDirectories(const Config& cfg,
                      Progress& progress)
 {
     StopWatch sw;
+    size_t numFiles = 0;
 
     for (const auto& scanDir : cfg.scanDirs())
     {
@@ -24,8 +25,8 @@ void scanDirectories(const Config& cfg,
         core::file::enumPathsRecursive(
             srcDir,
             cfg.exclusionPatterns(),
-            [numFiles = 0, &detector, &progress](const auto& p,
-                                                 const std::error_code& ec) mutable {
+            [&numFiles, &detector, &progress](const auto& p,
+                                              const std::error_code& ec) {
                 if (ec)
                 {
                     spdlog::error("Error: '{}' while processing path: '{}'",
@@ -45,6 +46,7 @@ void scanDirectories(const Config& cfg,
             });
     }
 
+    progress.clear();
     spdlog::info("Discovered files: {}", detector.numFiles());
     spdlog::trace("Scanning took: {} ms", sw.elapsedMs());
     spdlog::trace("Nodes: {}", detector.root()->nodesCount());
@@ -74,6 +76,7 @@ void detectDuplicates(const Config& cfg,
             });
         });
 
+    progress.clear();
     spdlog::trace("Detection took: {} ms", sw.elapsedMs());
 }
 

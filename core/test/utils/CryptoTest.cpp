@@ -86,6 +86,13 @@ TEST(UtilsCryptoTests, FileSha256Prefix)
     // A zero limit hashes nothing - the empty-input digest.
     EXPECT_EQ(fileSha256(filename, 0), sha256(""));
 
+    // The callback accounts for exactly the bytes hashed
+    size_t bytesRead = 0;
+    fileSha256(filename, 4, [&](size_t bytes) {
+        bytesRead += bytes;
+    });
+    EXPECT_EQ(bytesRead, 4U);
+
     fs::remove(filename);
 }
 

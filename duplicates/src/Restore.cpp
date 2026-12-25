@@ -293,6 +293,11 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
         }
     }
 
+    if (opts.progress)
+    {
+        opts.progress->clear();
+    }
+
     if (!opts.dryRun)
     {
         // Files have been moved by now: a failure to tidy up must not discard

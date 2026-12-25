@@ -2,13 +2,17 @@
 
 #include <core/utils/StopWatch.h>
 
-#include <ostream>
 #include <functional>
+#include <ostream>
+#include <string_view>
 
 namespace tools::dups {
 
 class Progress
 {
+    /// ANSI escape code, removes what is left of a longer previous line
+    static constexpr std::string_view ERASE_TO_LINE_END = "\x1b[K";
+
 public:
     using DisplayCb = std::function<void(std::ostream&)>;
 
@@ -37,10 +41,20 @@ public:
             if (os_)
             {
                 cb(*os_);
-                *os_ << '\r';
+                *os_ << ERASE_TO_LINE_END << '\r';
                 os_->flush();
             }
             sw_.restart();
+        }
+    }
+
+    /// Erases the status line, so that it doesn't mix with what is printed next.
+    void clear()
+    {
+        if (os_)
+        {
+            *os_ << ERASE_TO_LINE_END;
+            os_->flush();
         }
     }
 

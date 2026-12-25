@@ -162,7 +162,7 @@ void defineOptions(cxxopts::Options& opts)
         ("max-size", "Ignore files larger than this (bytes)",
             cxxopts::value<uint64_t>()->default_value("10737418240"))
 
-        ("update-freq", "Progress update frequency (ms, 0 disables)",
+        ("update-freq", "Progress update frequency (ms, 0 shows every update)",
             cxxopts::value<uint64_t>()->default_value("100"))
 
         ("all-files", "File to dump all scanned files",
@@ -210,6 +210,7 @@ bool runMetricsReview(const cxxopts::ParseResult& opts)
 
 std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
                                       const Config& cfg,
+                                      Progress& progress,
                                       std::ostream& out)
 {
     const bool list = opts.contains("list-runs");
@@ -239,7 +240,6 @@ std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
                        run.id,
                        run.time);
 
-    Progress progress(&out, cfg.updateFrequency());
     const auto report =
         restoreRun(run.dir, {.dryRun = cfg.dryRun(), .progress = &progress});
     printReport(run, report, cfg.dryRun(), out);
