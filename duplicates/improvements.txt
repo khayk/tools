@@ -49,3 +49,4 @@
 20. [ ] Make menu more modern and pleasant. I really like how Powerlevel10k menu is working
 21. [ ] ignored.txt, keep.txt, delete.txt files are persistent between sessions and different folders and might results to surprising/unexpected results
 22. [ ] after deleting duplicate files, if it turned out that the folder became empty, delete that folder and go up till the root directory, as long as there are no file. In order to activate this type of deletion, introduce an command line options.
+23. [ ] `--min-size` is 1024 bytes by default according to the help and the README, but it is 1 byte in reality (`applyDefaults` in `Config.cpp`), so tiny files are also deleted. Choose one
