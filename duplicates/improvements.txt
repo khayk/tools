@@ -13,10 +13,10 @@
 
 8. [x] After selecting a folder to keep, ask if you want to respect that choice in the future
 9. [x] Write functionality to restore all deletions from the given run
-10. [ ] When moving files into cache, consider possible external drives
+10. [x] When moving files into cache, consider possible external drives
     - Can we move somewhere inside that drive
     - [x] macOS: move to the trash, each drive has its own
-        - [ ] Check if a name is used again after the trash is emptied. If so, `--restore` of an older run can take a later file with the same name for the deleted one. On Linux each file gets a unique name in the trash
+        - [x] After the trash is emptied, `--restore` promises nothing, so names used again there are not handled
     - [x] Linux: move to the trash, each drive has its own
         - Follow https://specifications.freedesktop.org/trash/latest/
         - Home trash is `~/.local/share/Trash`, other drives use `.Trash/$uid` or `.Trash-$uid` in their top directory

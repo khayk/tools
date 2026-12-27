@@ -18,7 +18,7 @@ constexpr auto BOLD = "\x1b[1m"sv;
 constexpr auto DIM = "\x1b[2m"sv;
 constexpr auto GREEN = "\x1b[32m"sv;
 constexpr auto CYAN = "\x1b[36m"sv;
-constexpr auto HIDE_CURSOR = "\x1b[?25l"sv; // Otherwise it blinks over the spinner
+constexpr auto HIDE_CURSOR = "\x1b[?25l"sv; // Otherwise it covers the spinner
 constexpr auto SHOW_CURSOR = "\x1b[?25h"sv;
 
 struct StageNames
@@ -105,7 +105,7 @@ void printStage(const StageInfo& info,
                 std::chrono::milliseconds elapsed,
                 std::ostream& os)
 {
-    os << HIDE_CURSOR << ' ' << CYAN << spinner(elapsed) << RESET << ' '
+    os << HIDE_CURSOR << CYAN << spinner(elapsed) << RESET << ' '
        << stageNames(info.stage).active << "  ";
 
     // The total is not known while scanning
@@ -137,8 +137,7 @@ void printStageDone(const StageInfo& info,
                     std::ostream& os)
 {
     // Not "✔", terminals draw it as a wide emoji covering the space after it
-    os << ' ' << GREEN << "✓" << RESET << ' ' << stageNames(info.stage).done << ' '
-       << BOLD;
+    os << GREEN << "✓" << RESET << ' ' << stageNames(info.stage).done << ' ' << BOLD;
 
     if (info.totalBytes > 0)
     {
