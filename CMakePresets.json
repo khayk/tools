@@ -44,6 +44,18 @@
             }
         },
         {
+            "name": "vcpkg-gcc16-debug",
+            "displayName": "ninja-debug (gcc-16)",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/gcc16-debug",
+            "cacheVariables": {
+                "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_C_COMPILER": "gcc",
+                "CMAKE_CXX_COMPILER": "g++"
+            }
+        },
+        {
             "name": "vcpkg-clang-debug",
             "displayName": "ninja-debug (clang-22)",
             "generator": "Ninja",
@@ -110,6 +122,11 @@
         {
             "name": "vcpkg-gcc15-debug",
             "configurePreset": "vcpkg-gcc15-debug",
+            "jobs": 12
+        },
+        {
+            "name": "vcpkg-gcc16-debug",
+            "configurePreset": "vcpkg-gcc16-debug",
             "jobs": 12
         },
         {
