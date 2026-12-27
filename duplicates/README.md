@@ -29,7 +29,7 @@ no duplicate are rarely read in full.
 
 Files outside the configured size range and files in the trash are skipped.
 
-On macOS and Windows, deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. On Linux, deleted files are for now moved to the platform cache directory.
+Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager.
 
 ## Configuration
 
@@ -164,8 +164,7 @@ flowchart TD
 
 Every run that deletes something has its own directory, named after the time the run
 started (`deleted_YYYYMMDD_HHMMSS`). That name is the run id. A journal inside it,
-`deleted_files.log`, records where each file came from and where it is now. On Windows
-and Linux, the directory also holds the deleted files.
+`deleted_files.log`, records where each file came from and where it is now.
 
 ```bash
 duplicates --list-runs                                # restorable runs, newest first

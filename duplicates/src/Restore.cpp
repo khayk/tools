@@ -69,10 +69,10 @@ Action classify(const JournalEntry& entry)
 }
 
 /**
- * @brief Remove what the Windows Recycle Bin remembers about a file that just left it.
- *        Windows does it only for the files restored in Explorer.
+ * @brief Remove what the trash remembers about a file that just left it. Windows and
+ *        Linux do it only for the files restored in the file manager.
  */
-void removeRecycleBinRecord([[maybe_unused]] const fs::path& backup)
+void removeTrashRecord([[maybe_unused]] const fs::path& backup)
 {
 #ifdef _WIN32
     // $Recycle.Bin\<user>\$R123456.txt is described by $I123456.txt next to it
@@ -86,6 +86,16 @@ void removeRecycleBinRecord([[maybe_unused]] const fs::path& backup)
         name[1] = L'I';
         std::error_code ec; // the file is already restored, so not worth failing
         fs::remove(dir / name, ec);
+    }
+#elif defined(__linux__)
+    // Trash/files/a.txt is described by Trash/info/a.txt.trashinfo
+    const auto dir = backup.parent_path();
+    if (dir.filename() == "files")
+    {
+        auto name = backup.filename();
+        name += ".trashinfo";
+        std::error_code ec; // the file is already restored, so not worth failing
+        fs::remove(dir.parent_path() / "info" / name, ec);
     }
 #endif
 }
@@ -119,7 +129,7 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                 if (!dryRun)
                 {
                     moveBack(entry);
-                    removeRecycleBinRecord(entry.backup);
+                    removeTrashRecord(entry.backup);
                 }
                 spdlog::info("{}: {}",
                              dryRun ? "Would restore" : "Restored",
@@ -131,7 +141,7 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                 if (!dryRun)
                 {
                     fs::remove(entry.backup);
-                    removeRecycleBinRecord(entry.backup);
+                    removeTrashRecord(entry.backup);
                 }
                 spdlog::info("Already present with identical content: {}",
                              entry.original);

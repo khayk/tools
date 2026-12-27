@@ -126,6 +126,16 @@ TEST_F(RestoreTest, RestoresFromTheRealTrash)
         records.push_back(entry.backup.parent_path() / name);
         EXPECT_TRUE(fs::exists(records.back()));
     }
+#elif defined(__linux__)
+    // files/a.txt is described by info/a.txt.trashinfo
+    std::vector<fs::path> records;
+    for (const auto& entry : entries)
+    {
+        auto name = entry.backup.filename();
+        name += ".trashinfo";
+        records.push_back(entry.backup.parent_path().parent_path() / "info" / name);
+        EXPECT_TRUE(fs::exists(records.back()));
+    }
 #endif
 
     const auto report = restoreRun(runDir);
@@ -140,7 +150,7 @@ TEST_F(RestoreTest, RestoresFromTheRealTrash)
         EXPECT_FALSE(fs::exists(entry.backup));
     }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__linux__)
     for (const auto& record : records)
     {
         EXPECT_FALSE(fs::exists(record));

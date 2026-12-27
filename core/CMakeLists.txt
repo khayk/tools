@@ -73,7 +73,7 @@ else()
             src/utils/os/DirsLinux.cpp
             src/utils/os/SysLinux.cpp
             src/utils/os/SingleInstanceCheckerLinux.cpp
-            src/utils/os/TrashUnsupported.cpp
+            src/utils/os/TrashLinux.cpp
         )
     endif()
 endif()

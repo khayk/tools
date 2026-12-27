@@ -16,10 +16,11 @@
 10. [ ] When moving files into cache, consider possible external drives
     - Can we move somewhere inside that drive
     - [x] macOS: move to the trash, each drive has its own
-    - [ ] Linux: implement `core::file::moveToTrash` (now `TrashUnsupported.cpp`)
+    - [x] Linux: move to the trash, each drive has its own
         - Follow https://specifications.freedesktop.org/trash/latest/
         - Home trash is `~/.local/share/Trash`, other drives use `.Trash/$uid` or `.Trash-$uid` in their top directory
         - Write the `.trashinfo` file first, then move the file
+        - Moving a file back leaves its `.trashinfo` file, so a restore removes it
         - If the drive has no usable trash, throw instead of copying to the home trash
     - [x] Windows: move to the Recycle Bin, each drive has its own
         - Network drives have none, so their files are not deleted
