@@ -149,7 +149,8 @@ public:
 using PathCallback = std::function<void(const fs::path&, const std::error_code&)>;
 
 /**
- * @brief Recursively list entries in the given directory
+ * @brief Recursively list entries in the given directory. Symlinks and trash
+ *        directories are skipped, unless @p dir itself is in the trash.
  *
  * @param dir Input directory
  * @param exclusionPatterns Directory and file patterns to be excluded from the

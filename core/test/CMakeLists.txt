@@ -26,6 +26,7 @@ set(UTILS_FILES
     utils/SysTest.cpp
     utils/ThreadTest.cpp
     utils/ThrowTest.cpp
+    utils/TrashTest.cpp
 )
 
 set(PATTERNS_FILES

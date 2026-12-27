@@ -16,6 +16,7 @@
 #include <core/utils/Sys.h>
 #include <core/utils/Str.h>
 #include <core/utils/Dirs.h>
+#include <core/utils/Trash.h>
 
 #include <format>
 #include <cxxopts.hpp>
@@ -36,7 +37,12 @@ std::unique_ptr<IDeletionStrategy> createDeletionStrategy(const Config& cfg)
         return std::make_unique<DryRunDelete>();
     }
 
-    return std::make_unique<BackupAndDelete>(cfg.cacheDir());
+    if (core::file::isTrashSupported())
+    {
+        return std::make_unique<TrashDelete>(cfg.runsDir());
+    }
+
+    return std::make_unique<BackupAndDelete>(cfg.runsDir());
 }
 
 
@@ -138,6 +144,11 @@ int main(int argc, const char* argv[])
         DeletionContext ctx {*strategy, progress, io, state};
 
         deleteDuplicates(detector, ctx);
+
+        if (const auto notice = strategy->notice(); !notice.empty())
+        {
+            std::cout << '\n' << notice << '\n';
+        }
     }
     catch (const std::system_error& se)
     {

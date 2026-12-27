@@ -37,9 +37,13 @@ struct RestoreReport
     /// Original already exists with different content; both were left untouched.
     std::vector<JournalEntry> conflicts;
 
-    /// Backup not found: restored earlier, or the app stopped between journaling
-    /// the deletion and moving the file.
+    /// Backup not found: restored earlier, the trash was emptied, or the app stopped
+    /// between journaling the deletion and moving the file.
     std::vector<JournalEntry> missing;
+
+    /// Even the directory of the backup is not there, most likely the drive is not
+    /// connected. The entry is kept so the restore can be retried.
+    std::vector<JournalEntry> unreachable;
 
     /// An I/O error occurred; the backup is kept so the restore can be retried.
     std::vector<RestoreFailure> failed;
@@ -53,7 +57,8 @@ struct RestoreReport
 
     size_t total() const noexcept;
 
-    /// True when nothing is left to restore (no conflicts and no failures).
+    /// True when nothing is left to restore (no conflicts, failures and unreachable
+    /// backups).
     bool complete() const noexcept;
 };
 
@@ -68,12 +73,12 @@ struct RestoreOptions
 
 /**
  * @brief Restore the files deleted by one run of the application, by replaying the
- *        run's journal (see BackupAndDelete).
+ *        run's journal (see TrashDelete and BackupAndDelete).
  *
  * Existing files are never overwritten. When the restore completes, the run
  * directory is removed; otherwise the journal is rewritten to hold only the
- * entries that are still pending (conflicts and failures), so the restore can be
- * repeated after resolving them.
+ * entries that are still pending (conflicts, failures and unreachable backups), so the
+ * restore can be repeated after resolving them.
  *
  * Errors while tidying up the run directory do not discard the report: they are
  * returned in RestoreReport::cleanupError.

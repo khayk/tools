@@ -19,7 +19,7 @@ flowchart TD
     links --> groups["Duplicate groups<br/>largest files first"]
     groups -.-> dup[("duplicates.txt")]
     groups --> decide["Decide what to delete<br/>in each group"]
-    decide -- "normal run" --> backup["Move to the backup directory<br/>and record in the journal"]
+    decide -- "normal run" --> backup["Move to the trash<br/>and record in the journal"]
     decide -- "--dry-run" --> dry["Only log what would be deleted"]
     backup -. "--restore" .-> restore["Move back to<br/>the original path"]
 ```
@@ -27,7 +27,9 @@ flowchart TD
 Each step only looks at files that survived the previous one, so files with
 no duplicate are rarely read in full.
 
-Files outside the configured size range are skipped. Deleted files are moved to a backup cache directory before removal, not permanently erased immediately.
+Files outside the configured size range and files in the trash are skipped.
+
+On macOS, deleted files are moved to the trash of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows and Linux, deleted files are for now moved to the platform cache directory.
 
 ## Configuration
 
@@ -160,10 +162,10 @@ flowchart TD
 
 ## Restoring deleted files
 
-Every run that deletes something keeps its backups in its own directory under the
-cache directory, named after the time the run started (`deleted_YYYYMMDD_HHMMSS`).
-That name is the run id. A journal inside it, `deleted_files.log`, records where
-each file came from.
+Every run that deletes something has its own directory, named after the time the run
+started (`deleted_YYYYMMDD_HHMMSS`). That name is the run id. A journal inside it,
+`deleted_files.log`, records where each file came from and where it is now. On Windows
+and Linux, the directory also holds the deleted files.
 
 ```bash
 duplicates --list-runs                                # restorable runs, newest first
@@ -185,16 +187,17 @@ Restoring never overwrites an existing file:
 | Original path is free | The file is moved back. Missing parent directories are recreated. |
 | A file with identical content is already there | The backup is dropped. |
 | A different file is there | **Conflict:** both are left untouched and listed. |
-| The backup is gone | The entry is skipped and reported. |
+| The backup is gone, e.g. the trash was emptied | The entry is skipped and reported. |
+| The drive with the backup is not connected | The entry is kept, run `--restore` again after connecting the drive. |
 
-When everything is restored, the run's directory is removed. If conflicts or
-errors remain, the backups are kept, the run is listed as *partly restored*, and
+When everything is restored, the run's directory is removed. If conflicts, errors or
+unreachable backups remain, the run is listed as *partly restored*, and
 running `--restore` again retries only those entries. Resolve a conflict by
 moving or removing the file at the original path.
 
 Exit codes: `0` success (always for `--dry-run`), `1` error (e.g. unknown run
-id, or the cache directory cannot be read), `2` the restore left conflicts or
-failures behind.
+id, or the directory of the runs cannot be read), `2` the restore left conflicts,
+failures or unreachable backups behind.
 
 A run whose journal cannot be read is listed as *unreadable journal* rather than
 hiding the other runs.

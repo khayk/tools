@@ -93,18 +93,28 @@ void printReport(const RunInfo& run,
                  std::ostream& out)
 {
     out << std::format("{}: {}, identical: {}, conflicts: {}, missing: {}, "
-                       "failed: {}\n",
+                       "unreachable: {}, failed: {}\n",
                        dryRun ? "Would restore" : "Restored",
                        report.restored.size(),
                        report.identical.size(),
                        report.conflicts.size(),
                        report.missing.size(),
+                       report.unreachable.size(),
                        report.failed.size());
 
     if (!report.conflicts.empty())
     {
         out << "Conflicts, a different file exists at the original path:\n";
         for (const auto& e : report.conflicts)
+        {
+            printEntry(e, out);
+        }
+    }
+
+    if (!report.unreachable.empty())
+    {
+        out << "Not reachable, connect the drive holding the backups:\n";
+        for (const auto& e : report.unreachable)
         {
             printEntry(e, out);
         }
@@ -226,12 +236,11 @@ std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
         return std::nullopt;
     }
 
-    // BackupAndDelete keeps its runs directly under the cache directory.
-    const auto& backupDir = cfg.cacheDir();
+    const auto& runsDir = cfg.runsDir();
 
     if (list)
     {
-        printRuns(listRuns(backupDir), backupDir, out);
+        printRuns(listRuns(runsDir), runsDir, out);
     }
 
     if (!restore)
@@ -239,7 +248,7 @@ std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
         return 0;
     }
 
-    const auto run = findRun(backupDir, opts["restore"].as<std::string>());
+    const auto run = findRun(runsDir, opts["restore"].as<std::string>());
     out << std::format("{} run {} ({})\n",
                        cfg.dryRun() ? "Checking" : "Restoring",
                        run.id,

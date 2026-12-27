@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <duplicates/Config.h>
+#include <core/utils/Trash.h>
 
 #include <core/utils/File.h>
 #include <core/utils/Log.h>
@@ -23,6 +24,9 @@ TEST(ConfigTest, ConstructorAppendsDuplicatesSubdir)
 
     EXPECT_EQ(cfg.dataDir(), NORM_PATH / "data/duplicates");
     EXPECT_EQ(cfg.cacheDir(), NORM_PATH / "cache/duplicates");
+    EXPECT_EQ(cfg.runsDir(),
+              core::file::isTrashSupported() ? cfg.dataDir() / "runs"
+                                             : cfg.cacheDir());
     EXPECT_EQ(cfg.logDir(), NORM_PATH / "data/duplicates/logs");
 }
 

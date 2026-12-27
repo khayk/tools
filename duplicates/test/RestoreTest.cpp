@@ -191,6 +191,40 @@ TEST_F(RestoreTest, SkipsEntriesWhoseBackupIsMissing)
     EXPECT_FALSE(fs::exists(lost));
 }
 
+TEST_F(RestoreTest, KeepsEntriesWhileTheDriveIsDisconnected)
+{
+    const auto drive = data_.path() / "drive";
+    const auto trash = drive / ".Trashes";
+    fs::create_directories(trash);
+    const auto file = drive / "photo.jpg";
+    file::write(file, "photo");
+
+    fs::path runDir;
+    {
+        const TrashDelete strategy(backupDir_, [&trash](const fs::path& path) {
+            auto trashed = trash / path.filename();
+            fs::rename(path, trashed);
+            return trashed;
+        });
+        strategy.remove(file);
+        runDir = strategy.runDir();
+    }
+    const auto journal = journalOf(runDir);
+    fs::rename(drive, data_.path() / "disconnected");
+
+    const auto report = restoreRun(runDir);
+
+    EXPECT_EQ(report.unreachable, journal);
+    EXPECT_EQ(report.total(), 1U);
+    EXPECT_FALSE(report.complete());
+    EXPECT_EQ(journalOf(runDir), journal);
+
+    // Works after connecting it again
+    fs::rename(data_.path() / "disconnected", drive);
+    EXPECT_TRUE(restoreRun(runDir).runDirRemoved);
+    EXPECT_EQ(content(file), "photo");
+}
+
 TEST_F(RestoreTest, DryRunChangesNothing)
 {
     const auto toRestore = makeFile("restore.txt", "restore me");
@@ -238,6 +272,33 @@ TEST_F(RestoreTest, ReportsFailureAndKeepsBackup)
 
     const std::vector<JournalEntry> pending {report.failed.front().entry};
     EXPECT_EQ(journalOf(runDir), pending);
+}
+
+TEST_F(RestoreTest, KeepsEntriesWhoseBackupCannotBeChecked)
+{
+    const auto file = makeFile("a.txt", "alpha");
+    const auto runDir = deleteRun({file});
+    const auto journal = journalOf(runDir);
+    const auto& backup = journal.front().backup;
+
+    fs::permissions(backup.parent_path(), fs::perms::none);
+    if (std::ifstream(backup))
+    {
+        fs::permissions(backup.parent_path(), fs::perms::owner_all);
+        GTEST_SKIP() << "permissions not enforced (running as root or on Windows)";
+    }
+
+    const auto report = restoreRun(runDir);
+    fs::permissions(backup.parent_path(), fs::perms::owner_all);
+
+    EXPECT_EQ(report.failed.size(), 1U);
+    EXPECT_EQ(report.total(), 1U);
+    ASSERT_TRUE(fs::exists(runDir / JOURNAL_FILE_NAME));
+    EXPECT_EQ(journalOf(runDir), journal);
+
+    // Works once the backup is accessible again
+    EXPECT_TRUE(restoreRun(runDir).runDirRemoved);
+    EXPECT_EQ(content(file), "alpha");
 }
 
 TEST_F(RestoreTest, KeepsUnexpectedFilesInRunDir)
