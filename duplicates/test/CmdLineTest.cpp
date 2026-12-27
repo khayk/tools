@@ -53,6 +53,10 @@ TEST_F(SilentConfig, PopulateConfigAppliesDefaultSizes)
     populateConfig(result, cfg);
     EXPECT_EQ(cfg.minFileSizeBytes(), 1U);
     EXPECT_EQ(cfg.maxFileSizeBytes(), 10UL * 1024 * 1024 * 1024);
+
+    // The defaults shown by --help must be the ones in effect
+    EXPECT_EQ(cfg.minFileSizeBytes(), result["min-size"].as<uint64_t>());
+    EXPECT_EQ(cfg.maxFileSizeBytes(), result["max-size"].as<uint64_t>());
     EXPECT_EQ(cfg.updateFrequency(), std::chrono::milliseconds(100));
 }
 

@@ -167,7 +167,7 @@ void defineOptions(cxxopts::Options& opts)
             cxxopts::value<std::vector<std::string>>())
 
         ("min-size", "Ignore files smaller than this (bytes)",
-            cxxopts::value<uint64_t>()->default_value("1024"))
+            cxxopts::value<uint64_t>()->default_value("1"))
 
         ("max-size", "Ignore files larger than this (bytes)",
             cxxopts::value<uint64_t>()->default_value("10737418240"))

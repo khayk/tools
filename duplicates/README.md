@@ -60,7 +60,7 @@ dirs_to_delete_from = [
 ]
 
 # Size limits (bytes)
-min_file_size_bytes = 1024          # skip files smaller than 1 KB
+min_file_size_bytes = 1             # skip empty files
 max_file_size_bytes = 10737418240   # skip files larger than 10 GB
 
 # Number of threads hashing the files, up to the number of CPUs; 0 uses all
@@ -93,7 +93,7 @@ duplicates [options]
 | `--exclude <regex>` | — | Exclusion pattern (repeatable) |
 | `--keep-path <path>` | — | Prefer keeping files from this path (repeatable) |
 | `--delete-path <path>` | — | Auto-delete duplicates from this path (repeatable) |
-| `--min-size <bytes>` | `1024` | Ignore files smaller than this |
+| `--min-size <bytes>` | `1` | Ignore files smaller than this |
 | `--max-size <bytes>` | `10737418240` | Ignore files larger than this |
 | `--threads <n>` | `0` | Number of threads hashing the files, up to the number of CPUs; `0` uses all |
 | `--dry-run` | `false` | Preview deletions (or a restore) without performing them |

@@ -20,8 +20,8 @@ dirs_to_delete_from = [
     # "/pattern/of/the/path/considered/safe/for/deletion"
 ]
 
-# Ignore files smaller then this
-min_file_size_bytes = 1024
+# Ignore files smaller then this (1 skips only the empty files)
+min_file_size_bytes = 1
 
 # Ignore files larger then this (10 Gb)
 max_file_size_bytes = 10737418240
