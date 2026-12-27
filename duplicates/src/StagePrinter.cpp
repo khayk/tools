@@ -18,6 +18,8 @@ constexpr auto BOLD = "\x1b[1m"sv;
 constexpr auto DIM = "\x1b[2m"sv;
 constexpr auto GREEN = "\x1b[32m"sv;
 constexpr auto CYAN = "\x1b[36m"sv;
+constexpr auto HIDE_CURSOR = "\x1b[?25l"sv; // Otherwise it blinks over the spinner
+constexpr auto SHOW_CURSOR = "\x1b[?25h"sv;
 
 struct StageNames
 {
@@ -103,8 +105,8 @@ void printStage(const StageInfo& info,
                 std::chrono::milliseconds elapsed,
                 std::ostream& os)
 {
-    os << CYAN << spinner(elapsed) << RESET << ' ' << stageNames(info.stage).active
-       << "  ";
+    os << HIDE_CURSOR << ' ' << CYAN << spinner(elapsed) << RESET << ' '
+       << stageNames(info.stage).active << "  ";
 
     // The total is not known while scanning
     if (info.totalFiles == 0)
@@ -134,7 +136,9 @@ void printStageDone(const StageInfo& info,
                     std::chrono::milliseconds elapsed,
                     std::ostream& os)
 {
-    os << GREEN << "✔" << RESET << ' ' << stageNames(info.stage).done << ' ' << BOLD;
+    // Not "✔", terminals draw it as a wide emoji covering the space after it
+    os << ' ' << GREEN << "✓" << RESET << ' ' << stageNames(info.stage).done << ' '
+       << BOLD;
 
     if (info.totalBytes > 0)
     {
@@ -142,7 +146,7 @@ void printStageDone(const StageInfo& info,
     }
 
     os << info.files << " files" << RESET << DIM << " in " << humanizeDuration(elapsed)
-       << RESET;
+       << RESET << SHOW_CURSOR;
 }
 
 } // namespace tools::dups
