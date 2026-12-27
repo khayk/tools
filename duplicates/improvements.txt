@@ -21,10 +21,11 @@
         - Home trash is `~/.local/share/Trash`, other drives use `.Trash/$uid` or `.Trash-$uid` in their top directory
         - Write the `.trashinfo` file first, then move the file
         - If the drive has no usable trash, throw instead of copying to the home trash
-    - [ ] Windows: implement `core::file::moveToTrash` (now `TrashUnsupported.cpp`)
-        - Use `IFileOperation` with `FOFX_RECYCLEONDELETE`, `PostDeleteItem` tells the new location
-        - The new location is NULL if the file was deleted permanently, so check in advance (`PreDeleteItem`) that it can be recycled
-        - Check what happens on USB sticks and network drives, and that moving the file back leaves nothing in the Recycle Bin
+    - [x] Windows: move to the Recycle Bin, each drive has its own
+        - Network drives have none, so their files are not deleted
+        - `PreDeleteItem` says that a file too big for the Recycle Bin can be recycled, but it is deleted permanently, so the size is checked in advance
+        - Moving a file back leaves its hidden `$I` file in `$Recycle.Bin`, so a restore removes it
+        - [ ] Check what happens on USB sticks
 11. [x] Improve main progress update
 12. [x] Where there are too many options to select which one to keep, consider limiting number of options
 

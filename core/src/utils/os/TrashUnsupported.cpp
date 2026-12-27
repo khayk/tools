@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-// @todo:hayk - implement for Windows and Linux, see item 10 in
+// @todo:hayk - implement for Linux, see item 10 in
 // duplicates/improvements.txt
 
 namespace core::file {

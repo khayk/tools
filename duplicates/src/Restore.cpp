@@ -68,6 +68,28 @@ Action classify(const JournalEntry& entry)
                                                      : Action::Conflict;
 }
 
+/**
+ * @brief Remove what the Windows Recycle Bin remembers about a file that just left it.
+ *        Windows does it only for the files restored in Explorer.
+ */
+void removeRecycleBinRecord([[maybe_unused]] const fs::path& backup)
+{
+#ifdef _WIN32
+    // $Recycle.Bin\<user>\$R123456.txt is described by $I123456.txt next to it
+    const auto dir = backup.parent_path();
+    auto name = backup.filename().wstring();
+
+    // The case differs between drives
+    if (name.starts_with(L"$R") &&
+        _wcsicmp(dir.parent_path().filename().c_str(), L"$Recycle.Bin") == 0)
+    {
+        name[1] = L'I';
+        std::error_code ec; // the file is already restored, so not worth failing
+        fs::remove(dir / name, ec);
+    }
+#endif
+}
+
 void moveBack(const JournalEntry& entry)
 {
     fs::create_directories(entry.original.parent_path());
@@ -97,6 +119,7 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                 if (!dryRun)
                 {
                     moveBack(entry);
+                    removeRecycleBinRecord(entry.backup);
                 }
                 spdlog::info("{}: {}",
                              dryRun ? "Would restore" : "Restored",
@@ -108,6 +131,7 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                 if (!dryRun)
                 {
                     fs::remove(entry.backup);
+                    removeRecycleBinRecord(entry.backup);
                 }
                 spdlog::info("Already present with identical content: {}",
                              entry.original);

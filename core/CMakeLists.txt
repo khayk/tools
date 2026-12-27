@@ -54,7 +54,7 @@ if(WIN32)
         src/utils/os/DirsWin32.cpp
         src/utils/os/SysWin32.cpp
         src/utils/os/SingleInstanceCheckerWin32.cpp
-        src/utils/os/TrashUnsupported.cpp
+        src/utils/os/TrashWin32.cpp
     )
 else()
     list(APPEND UTILS_FILES

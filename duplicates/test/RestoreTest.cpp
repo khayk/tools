@@ -94,6 +94,60 @@ TEST_F(RestoreTest, RestoresAllFilesAndRemovesRunDir)
     EXPECT_EQ(content(c), "gamma");
 }
 
+TEST_F(RestoreTest, RestoresFromTheRealTrash)
+{
+    if (!file::isTrashSupported())
+    {
+        GTEST_SKIP() << "no trash on this platform";
+    }
+
+    const auto moved = makeFile("dups-restore-moved.txt", "alpha");
+    const auto same = makeFile("dups-restore-same.txt", "beta");
+    fs::path runDir;
+    {
+        const TrashDelete strategy(backupDir_);
+        strategy.remove(moved);
+        strategy.remove(same);
+        runDir = strategy.runDir();
+    }
+    file::write(same, "beta"); // its copy in the trash is dropped
+
+    const auto entries = journalOf(runDir);
+    ASSERT_EQ(entries.size(), 2U);
+
+#ifdef _WIN32
+    // The Recycle Bin describes $R123456.txt in $I123456.txt
+    std::vector<fs::path> records;
+    for (const auto& entry : entries)
+    {
+        auto name = entry.backup.filename().wstring();
+        ASSERT_TRUE(name.starts_with(L"$R"));
+        name[1] = L'I';
+        records.push_back(entry.backup.parent_path() / name);
+        EXPECT_TRUE(fs::exists(records.back()));
+    }
+#endif
+
+    const auto report = restoreRun(runDir);
+
+    EXPECT_EQ(report.restored.size(), 1U);
+    EXPECT_EQ(report.identical.size(), 1U);
+    EXPECT_TRUE(report.runDirRemoved);
+    EXPECT_EQ(content(moved), "alpha");
+
+    for (const auto& entry : entries)
+    {
+        EXPECT_FALSE(fs::exists(entry.backup));
+    }
+
+#ifdef _WIN32
+    for (const auto& record : records)
+    {
+        EXPECT_FALSE(fs::exists(record));
+    }
+#endif
+}
+
 TEST_F(RestoreTest, RecreatesRemovedParentDirectories)
 {
     const auto file = makeFile("gone/away/photo.jpg", "pixels");

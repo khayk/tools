@@ -29,7 +29,7 @@ no duplicate are rarely read in full.
 
 Files outside the configured size range and files in the trash are skipped.
 
-On macOS, deleted files are moved to the trash of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows and Linux, deleted files are for now moved to the platform cache directory.
+On macOS and Windows, deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. On Linux, deleted files are for now moved to the platform cache directory.
 
 ## Configuration
 

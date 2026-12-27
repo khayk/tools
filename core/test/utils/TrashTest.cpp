@@ -30,6 +30,25 @@ TEST(TrashTest, MovesFileAndTellsWhereItIs)
     EXPECT_EQ(content, "content");
 }
 
+TEST(TrashTest, LeavesConnectedFolderInPlace)
+{
+    if (!isTrashSupported())
+    {
+        GTEST_SKIP() << "no trash on this platform";
+    }
+
+    // Windows treats these two as one item
+    const TempDir dir("trash");
+    const auto page = dir.path() / "page.html";
+    const auto folder = dir.path() / "page_files";
+    write(page, "page");
+    fs::create_directory(folder);
+
+    fs::remove(moveToTrash(page));
+    EXPECT_FALSE(fs::exists(page));
+    EXPECT_TRUE(fs::exists(folder));
+}
+
 TEST(TrashTest, ThrowsIfFileCannotBeMoved)
 {
     const TempDir dir("trash");
