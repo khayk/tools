@@ -27,8 +27,8 @@
         - Network drives have none, so their files are not deleted
         - `PreDeleteItem` says that a file too big for the Recycle Bin can be recycled, but it is deleted permanently, so the size is checked in advance
         - Moving a file back leaves its hidden `$I` file in `$Recycle.Bin`, so a restore removes it
-        - [ ] Check what happens on USB sticks
-        - [ ] Check if the oldest files are dropped when the Recycle Bin gets full during a run. Only the size of a single file is checked against its capacity, so the first files of a big cleanup could be lost
+        - [x] USB sticks have no Recycle Bin either, so their files are not deleted
+        - [x] When the Recycle Bin gets full, Windows permanently deletes the oldest files in it. No API can prevent it, and calculating the free space ourselves is too complex. The file we keep is not affected, and `--restore` reports the lost ones as missing
 11. [x] Improve main progress update
 12. [x] Where there are too many options to select which one to keep, consider limiting number of options
 

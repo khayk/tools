@@ -29,7 +29,7 @@ no duplicate are rarely read in full.
 
 Files outside the configured size range and files in the trash are skipped.
 
-Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager. The home trash is always `~/.local/share/Trash`, even if `XDG_DATA_HOME` is set.
+Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, USB sticks, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. When the Recycle Bin gets full, Windows permanently deletes the oldest files in it, so after a very large cleanup some files may not be restorable. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager. The home trash is always `~/.local/share/Trash`, even if `XDG_DATA_HOME` is set.
 
 ## Configuration
 

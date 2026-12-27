@@ -15,16 +15,26 @@ namespace {
 
 using namespace Microsoft::WRL;
 
+std::string reasonOf(HRESULT hr)
+{
+    // The system has no text for the first two, and they are the most likely to happen
+    switch (hr)
+    {
+        case COPYENGINE_E_SHARING_VIOLATION_SRC:
+            return "The file is open in another program";
+        case COPYENGINE_E_RECYCLE_BIN_NOT_FOUND:
+            return "The drive has no Recycle Bin";
+        default:
+            return std::system_category().message(hr);
+    }
+}
+
 void check(HRESULT hr)
 {
     if (FAILED(hr))
     {
-        // The system has no text for this one, and it is the most likely to happen
-        const auto reason = hr == COPYENGINE_E_SHARING_VIOLATION_SRC
-                                ? "The file is open in another program"
-                                : std::system_category().message(hr);
         throw std::runtime_error(
-            std::format("{} (0x{:08x})", reason, static_cast<unsigned>(hr)));
+            std::format("{} (0x{:08x})", reasonOf(hr), static_cast<unsigned>(hr)));
     }
 }
 
@@ -89,8 +99,8 @@ struct RecycleSink
     // clang-format off
     IFACEMETHODIMP PreDeleteItem(DWORD flags, IShellItem*) override
     {
-        // Without a Recycle Bin, e.g. on a network drive, the file would be lost
-        return (flags & TSF_DELETE_RECYCLE_IF_POSSIBLE) ? S_OK : HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+        // Without a Recycle Bin, e.g. on a USB stick, the file would be lost
+        return (flags & TSF_DELETE_RECYCLE_IF_POSSIBLE) ? S_OK : COPYENGINE_E_RECYCLE_BIN_NOT_FOUND;
     }
     IFACEMETHODIMP PostDeleteItem(DWORD, IShellItem*, HRESULT, IShellItem* newItem) override
     {
