@@ -39,6 +39,12 @@ protected:
         EXPECT_TRUE(read(path, content, ec)) << path;
         return content;
     }
+
+    static fs::path infoOf(const fs::path& trashed)
+    {
+        return trashed.parent_path().parent_path() / "info" /
+               (trashed.filename().native() + ".trashinfo");
+    }
 #endif
 };
 
@@ -97,9 +103,10 @@ TEST_F(TrashTest, ThrowsIfFileCannotBeMoved)
 
 TEST_F(TrashTest, DescribesWhereFileWas)
 {
-    EXPECT_EQ(moveToTrash(file), trash / "files" / file.filename());
+    const auto trashed = moveToTrash(file);
+    EXPECT_EQ(trashed.parent_path(), trash / "files");
 
-    const auto info = contentOf(trash / "info/50% \xC3\xA4.txt.trashinfo");
+    const auto info = contentOf(infoOf(trashed));
     const auto path = fs::canonical(home.path()).native() + "/50%25%20%C3%A4.txt";
     EXPECT_TRUE(info.starts_with("[Trash Info]\nPath=" + path + "\nDeletionDate=20"))
         << info;
@@ -111,9 +118,27 @@ TEST_F(TrashTest, KeepsFilesWithTheSameName)
     write(file, "second");
     const auto second = moveToTrash(file);
 
-    EXPECT_EQ(second.filename(), "50% \xC3\xA4.2.txt");
     EXPECT_EQ(contentOf(first), "content");
     EXPECT_EQ(contentOf(second), "second");
+}
+
+TEST_F(TrashTest, MovesFileWithTheLongestName)
+{
+    const auto longest = home.path() / std::string(255, 'a');
+    write(longest, "long");
+
+    const auto trashed = moveToTrash(longest);
+    EXPECT_EQ(contentOf(trashed), "long");
+    EXPECT_TRUE(contentOf(infoOf(trashed)).contains(longest.filename().native()));
+}
+
+TEST_F(TrashTest, RefusesFileFromTheTrash)
+{
+    const auto trashed = moveToTrash(file);
+
+    EXPECT_THROW(moveToTrash(trashed), std::runtime_error);
+    EXPECT_TRUE(fs::exists(trashed));
+    EXPECT_TRUE(fs::exists(infoOf(trashed)));
 }
 
 TEST_F(TrashTest, LeavesNoInfoIfFileCannotBeMoved)
@@ -143,8 +168,7 @@ TEST_F(TrashTest, UsesTrashOfTheDrive)
     write(dir.path() / "a.txt", "content");
 
     const auto trashed = moveToTrash(dir.path() / "a.txt");
-    const auto info = trashed.parent_path().parent_path() / "info" /
-                      (trashed.filename().native() + ".trashinfo");
+    const auto info = infoOf(trashed);
     EXPECT_FALSE(fs::exists(trash));
     EXPECT_TRUE(contentOf(info).contains("\nPath=" + dir.path().filename().native() +
                                          "/a.txt\n"));

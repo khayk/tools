@@ -2,9 +2,11 @@
 
 #include <duplicates/Restore.h>
 #include <duplicates/DeletionStrategy.h>
+#include <core/utils/Dirs.h>
 #include <core/utils/File.h>
 #include <core/utils/Log.h>
 
+#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -37,7 +39,19 @@ protected:
     void SetUp() override
     {
         fs::create_directories(srcDir_);
+#ifdef __linux__
+        ::setenv("HOME", data_.path().c_str(), 1); // it holds the trash
+#endif
     }
+
+#ifdef __linux__
+    std::string oldHome_ {dirs::home().native()};
+
+    void TearDown() override
+    {
+        ::setenv("HOME", oldHome_.c_str(), 1);
+    }
+#endif
 
     fs::path makeFile(const fs::path& relPath, std::string_view text)
     {
@@ -156,6 +170,51 @@ TEST_F(RestoreTest, RestoresFromTheRealTrash)
         EXPECT_FALSE(fs::exists(record));
     }
 #endif
+}
+
+#ifdef __linux__
+TEST_F(RestoreTest, IgnoresLaterFileWithTheSameName)
+{
+    const auto first = makeFile("a/photo.jpg", "first");
+    const auto later = makeFile("b/photo.jpg", "later");
+    fs::path runDir;
+    {
+        const TrashDelete strategy(backupDir_);
+        strategy.remove(first);
+        runDir = strategy.runDir();
+    }
+
+    // The trash is emptied and used again
+    const auto trashed = journalOf(runDir).front().backup;
+    fs::remove(trashed);
+    fs::remove(trashed.parent_path().parent_path() / "info" /
+               (trashed.filename().native() + ".trashinfo"));
+    TrashDelete(backupDir_).remove(later);
+
+    const auto report = restoreRun(runDir);
+    EXPECT_EQ(report.missing.size(), 1U);
+    EXPECT_EQ(report.total(), 1U);
+    EXPECT_FALSE(fs::exists(first));
+}
+#endif
+
+TEST_F(RestoreTest, KeepsJournalWithUnreadableLines)
+{
+    const auto a = makeFile("a.txt", "alpha");
+    const auto b = makeFile("b.txt", "beta");
+    const auto runDir = deleteRun({a, b});
+
+    // The app was killed while writing the last line
+    const auto journal = runDir / JOURNAL_FILE_NAME;
+    fs::resize_file(journal, fs::file_size(journal) - 10);
+    const auto before = content(journal);
+
+    const auto report = restoreRun(runDir);
+
+    EXPECT_EQ(report.restored.size(), 1U);
+    EXPECT_TRUE(report.cleanupError.has_value());
+    EXPECT_FALSE(report.runDirRemoved);
+    EXPECT_EQ(content(journal), before);
 }
 
 TEST_F(RestoreTest, RecreatesRemovedParentDirectories)

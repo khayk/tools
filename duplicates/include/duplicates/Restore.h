@@ -81,7 +81,8 @@ struct RestoreOptions
  * restore can be repeated after resolving them.
  *
  * Errors while tidying up the run directory do not discard the report: they are
- * returned in RestoreReport::cleanupError.
+ * returned in RestoreReport::cleanupError. The same goes for a journal with unreadable
+ * lines, which is kept as it is.
  *
  * Do not restore a run that another session of the application is still
  * deleting into.

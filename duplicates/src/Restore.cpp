@@ -213,9 +213,21 @@ void removeEmptyDirs(const fs::path& runDir)
     }
 }
 
-void cleanUp(const fs::path& runDir, const fs::path& journal, RestoreReport& report)
+void cleanUp(const fs::path& runDir,
+             const fs::path& journal,
+             size_t malformed,
+             RestoreReport& report)
 {
     const auto marker = runDir / PARTIAL_MARKER;
+
+    // These lines may be the only trace of files that are not restored
+    if (malformed > 0)
+    {
+        core::file::write(marker, "");
+        throw std::runtime_error(
+            std::format("The journal is kept, it has unreadable lines: {}",
+                        malformed));
+    }
 
     // Each step is ordered so that stopping after it leaves a state that a
     // repeated restore handles: a run marked partial whose journal still lists
@@ -318,7 +330,8 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
             std::format("Not a run directory, journal not found: {}", journal));
     }
 
-    const auto entries = readJournal(journal);
+    size_t malformed = 0;
+    const auto entries = readJournal(journal, &malformed);
     spdlog::trace("{} {} entries from: {}",
                   opts.dryRun ? "Checking" : "Restoring",
                   entries.size(),
@@ -352,7 +365,7 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
         // the report, which is the only account of what happened.
         try
         {
-            cleanUp(runDir, journal, report);
+            cleanUp(runDir, journal, malformed, report);
         }
         catch (const std::exception& ex)
         {

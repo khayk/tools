@@ -29,7 +29,7 @@ no duplicate are rarely read in full.
 
 Files outside the configured size range and files in the trash are skipped.
 
-Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager.
+Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager. The home trash is always `~/.local/share/Trash`, even if `XDG_DATA_HOME` is set.
 
 ## Configuration
 
@@ -199,7 +199,8 @@ id, or the directory of the runs cannot be read), `2` the restore left conflicts
 failures or unreachable backups behind.
 
 A run whose journal cannot be read is listed as *unreadable journal* rather than
-hiding the other runs.
+hiding the other runs. If only some lines of the journal are unreadable, the rest is
+restored and the journal is kept.
 
 Don't restore a run while another `duplicates` session is still deleting: with
 `latest`, that session's run is the one picked, and its later deletions would no

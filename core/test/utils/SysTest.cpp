@@ -280,8 +280,10 @@ TEST(UtilsSysTests, CurrentProcessPeakMemoryUsageNonZero)
 
 TEST(UtilsSysTests, CurrentProcessPeakMemoryUsageAtLeastCurrent)
 {
-    // The peak can never be smaller than the currently resident memory.
-    EXPECT_GE(currentProcessPeakMemoryUsage(), currentProcessMemoryUsage());
+    // The peak can never be smaller than the currently resident memory. Read it last,
+    // because the memory can grow between the two calls.
+    const auto current = currentProcessMemoryUsage();
+    EXPECT_GE(currentProcessPeakMemoryUsage(), current);
 }
 
 } // namespace
