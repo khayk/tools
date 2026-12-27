@@ -50,9 +50,12 @@ std::optional<JournalEntry> parseEntry(std::string_view line);
  * @brief Read all entries of a journal file, in the order they were written.
  *        Empty lines are ignored; malformed lines are skipped with a warning.
  *
+ * @param malformed If given, receives the number of the skipped malformed lines.
+ *
  * @throw std::exception if the file cannot be read.
  */
-std::vector<JournalEntry> readJournal(const fs::path& file);
+std::vector<JournalEntry> readJournal(const fs::path& file,
+                                      size_t* malformed = nullptr);
 
 /**
  * @brief Appends entries to a journal file. The file is created lazily on the

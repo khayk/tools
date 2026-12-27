@@ -68,25 +68,85 @@ void PermanentDelete::remove(const fs::path& file) const
 }
 
 
-BackupAndDelete::BackupAndDelete(fs::path backupDir)
-    : backupDir_(std::move(backupDir))
-    , runDir_(createRunDir(backupDir_))
-    , journal_(runDir_ / JOURNAL_FILE_NAME)
+RunDir::RunDir(const fs::path& runsDir)
+    : path_(createRunDir(runsDir))
 {
 }
 
-BackupAndDelete::~BackupAndDelete()
+RunDir::~RunDir()
 {
-    // Drop the run directory if nothing was backed up, so quitting without any
+    // Drop the run directory if nothing was deleted, so quitting without any
     // deletions does not leave empty directories behind. Removal of a non-empty
     // directory (a journal or backups exist) fails harmlessly.
     std::error_code ec;
-    fs::remove(runDir_, ec);
+    fs::remove(path_, ec);
+}
+
+const fs::path& RunDir::path() const noexcept
+{
+    return path_;
+}
+
+
+TrashDelete::TrashDelete(const fs::path& runsDir, MoveToTrash moveToTrash)
+    : moveToTrash_(std::move(moveToTrash))
+    , runDir_(runsDir)
+    , journal_(runDir_.path() / JOURNAL_FILE_NAME)
+{
+}
+
+void TrashDelete::remove(const fs::path& file) const
+{
+    if (!fs::exists(file))
+    {
+        return;
+    }
+
+    const auto absFile = fs::absolute(file);
+    const auto trashed = moveToTrash_(absFile);
+
+    try
+    {
+        journal_.append({absFile, trashed});
+    }
+    catch (const std::exception&)
+    {
+        // Without a record it couldn't be restored
+        fs::rename(trashed, absFile);
+        throw;
+    }
+
+    spdlog::info("Moved to the trash: {}", absFile);
+}
+
+std::string TrashDelete::notice() const
+{
+    // The journal is created with the first deletion
+    if (!fs::exists(journal_.path()))
+    {
+        return {};
+    }
+
+    return std::format("Important: the deleted files are in the trash. As long as you "
+                       "don't empty it, you can bring them back with '--restore {}'",
+                       runDir_.path().filename());
+}
+
+const fs::path& TrashDelete::runDir() const noexcept
+{
+    return runDir_.path();
+}
+
+
+BackupAndDelete::BackupAndDelete(const fs::path& backupDir)
+    : runDir_(backupDir)
+    , journal_(runDir_.path() / JOURNAL_FILE_NAME)
+{
 }
 
 const fs::path& BackupAndDelete::runDir() const noexcept
 {
-    return runDir_;
+    return runDir_.path();
 }
 
 const fs::path& BackupAndDelete::journalFile() const
@@ -104,9 +164,9 @@ void BackupAndDelete::remove(const fs::path& file) const
     const auto absFile = file.is_absolute() ? file : fs::absolute(file);
     const auto parentPath = absFile.parent_path();
     const auto hash = core::crypto::md5(core::file::path2s(parentPath));
-    const auto backupFilePath = runDir_ / hash / absFile.filename();
+    const auto backupFilePath = runDir() / hash / absFile.filename();
 
-    fs::create_directory(runDir_ / hash);
+    fs::create_directory(runDir() / hash);
 
     // Record the move before performing it: if the app dies in between, restore
     // finds an entry whose backup is missing and skips it, whereas the reverse

@@ -59,6 +59,33 @@ TEST_F(DuplicateOperationTest, ScanDirectoriesAddsFiles)
     EXPECT_TRUE(log.contains("Discovered files: 5"));
 }
 
+TEST_F(DuplicateOperationTest, ScanDirectoriesSkipsTheTrash)
+{
+    const auto trash = scanDir / ".Trashes" / "501";
+
+    for (const auto& dir : {trash,
+                            scanDir / ".Trash",
+                            scanDir / ".Trash-1000" / "files",
+                            scanDir / "$RECYCLE.BIN",
+                            scanDir / ".local" / "share" / "Trash",
+                            scanDir / "Trash"}) // just a directory of the user
+    {
+        fs::create_directories(dir);
+        file::write(dir / "file.txt", "hello");
+    }
+
+    DuplicateDetector detector;
+    cfg.addScanDir(scanDir);
+    scanDirectories(cfg, detector, progress);
+    EXPECT_EQ(detector.numFiles(), 1);
+
+    // Unless the user asks to scan it
+    DuplicateDetector inTrash;
+    cfg.setScanDirs({trash});
+    scanDirectories(cfg, inTrash, progress);
+    EXPECT_EQ(inTrash.numFiles(), 1);
+}
+
 TEST_F(DuplicateOperationTest, DetectDuplicatesSkipsWhenConfigured)
 {
     DuplicateDetector detector;

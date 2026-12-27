@@ -22,8 +22,8 @@ std::string print(Printer& printer,
     std::ostringstream oss;
     printer(info, elapsed, oss);
 
-    // The colors are not interesting here
-    return std::regex_replace(oss.str(), std::regex("\x1b\\[[0-9]*m"), "");
+    // The escape codes are not interesting here
+    return std::regex_replace(oss.str(), std::regex("\x1b\\[[?0-9]*[a-z]"), "");
 }
 
 StageInfo hashing()
@@ -42,7 +42,7 @@ TEST(StagePrinterTest, ScanningHasNoTotal)
     const StageInfo info {.stage = Stage::Scan, .files = 7};
 
     EXPECT_EQ(print(printStage, info, 0ms), "⠋ Scanning  7 files");
-    EXPECT_EQ(print(printStageDone, info, 120ms), "✔ Scanned 7 files in 120ms");
+    EXPECT_EQ(print(printStageDone, info, 120ms), "✓ Scanned 7 files in 120ms");
 }
 
 TEST(StagePrinterTest, FilesAreCounted)
@@ -52,10 +52,10 @@ TEST(StagePrinterTest, FilesAreCounted)
               "⠙ Reading sizes  ━━━━━━━━━━━━━━━━━━━━  25%  1 / 4 files");
 
     info.files = 4;
-    EXPECT_EQ(print(printStageDone, info, 1s), "✔ Read sizes of 4 files in 1s");
+    EXPECT_EQ(print(printStageDone, info, 1s), "✓ Read sizes of 4 files in 1s");
 
     info.stage = Stage::Screen;
-    EXPECT_EQ(print(printStageDone, info, 1s), "✔ Compared starts of 4 files in 1s");
+    EXPECT_EQ(print(printStageDone, info, 1s), "✓ Compared starts of 4 files in 1s");
 }
 
 TEST(StagePrinterTest, HashingShowsSpeedAndTimeLeft)
@@ -69,7 +69,7 @@ TEST(StagePrinterTest, HashingShowsSpeedAndTimeLeft)
     // The speed is not known in the beginning
     EXPECT_EQ(print(printStage, info, 50ms), start + "3 / 8 files");
 
-    EXPECT_EQ(print(printStageDone, info, 2s), "✔ Hashed 100.00 Mb in 3 files in 2s");
+    EXPECT_EQ(print(printStageDone, info, 2s), "✓ Hashed 100.00 Mb in 3 files in 2s");
 }
 
 TEST(StagePrinterTest, HashingWithoutProgress)

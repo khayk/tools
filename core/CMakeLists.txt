@@ -54,6 +54,7 @@ if(WIN32)
         src/utils/os/DirsWin32.cpp
         src/utils/os/SysWin32.cpp
         src/utils/os/SingleInstanceCheckerWin32.cpp
+        src/utils/os/TrashWin32.cpp
     )
 else()
     list(APPEND UTILS_FILES
@@ -65,12 +66,14 @@ else()
             src/utils/os/DirsMacOS.cpp
             src/utils/os/SysMacOS.cpp
             src/utils/os/SingleInstanceCheckerMacOS.cpp
+            src/utils/os/TrashMacOS.mm
         )
     else()
         list(APPEND UTILS_FILES
             src/utils/os/DirsLinux.cpp
             src/utils/os/SysLinux.cpp
             src/utils/os/SingleInstanceCheckerLinux.cpp
+            src/utils/os/TrashLinux.cpp
         )
     endif()
 endif()
@@ -113,6 +116,7 @@ endif()
 if(APPLE)
     target_link_libraries(${PROJECT_LIB} PUBLIC
         "-framework CoreFoundation"
+        "-framework Foundation"
         "-framework SystemConfiguration"
     )
 endif()

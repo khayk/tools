@@ -3,6 +3,7 @@
 #include <core/utils/Dirs.h>
 #include <core/utils/File.h>
 #include <core/utils/Log.h>
+#include <core/utils/Trash.h>
 
 #include <toml++/toml.h>
 #include <chrono>
@@ -82,6 +83,9 @@ Config::Config(fs::path dataDir, fs::path cacheDir)
     dataDir_ = dataDir_ / appName;
     cacheDir_ = cacheDir_ / appName;
     logDir_ = dataDir_ / "logs";
+
+    // With the trash only the journals are there, otherwise also the deleted files
+    runsDir_ = core::file::isTrashSupported() ? dataDir_ / "runs" : cacheDir_;
     logFilename_ = core::utl::makeLogFilename(appName);
 }
 
@@ -164,6 +168,11 @@ const fs::path& Config::dataDir() const noexcept
 const fs::path& Config::cacheDir() const noexcept
 {
     return cacheDir_;
+}
+
+const fs::path& Config::runsDir() const noexcept
+{
+    return runsDir_;
 }
 
 const fs::path& Config::allFilesPath() const noexcept
@@ -348,6 +357,7 @@ void logConfig(const Config& cfg)
                   "Directories to delete from",
                   concat(cfg.dirsToDeleteFrom(), ", "));
     spdlog::trace(pattern, "Cache directory", cfg.cacheDir());
+    spdlog::trace(pattern, "Runs directory", cfg.runsDir());
     spdlog::trace(pattern, "Min file size bytes", cfg.minFileSizeBytes());
     spdlog::trace(pattern, "Max file size bytes", cfg.maxFileSizeBytes());
     spdlog::trace(pattern, "Threads (0 - all CPUs)", cfg.threads());

@@ -196,7 +196,7 @@ protected:
     {
         auto file = tmp_.path() / name;
         core::file::write(file, text);
-        BackupAndDelete(cfg_.cacheDir()).remove(file);
+        BackupAndDelete(cfg_.runsDir()).remove(file);
         return file;
     }
 
@@ -229,7 +229,7 @@ TEST_F(RestoreCommands, ListShowsRuns)
 
     EXPECT_EQ(run({"--list-runs"}), 0);
 
-    const auto runs = listRuns(cfg_.cacheDir());
+    const auto runs = listRuns(cfg_.runsDir());
     ASSERT_EQ(runs.size(), 1U);
     EXPECT_TRUE(out_.str().contains(runs.front().id));
     EXPECT_TRUE(out_.str().contains("pending"));
@@ -242,13 +242,13 @@ TEST_F(RestoreCommands, RestoreLatest)
     EXPECT_EQ(run({"--restore", "latest"}), 0);
     EXPECT_TRUE(fs::exists(file));
     EXPECT_TRUE(out_.str().contains("Restored: 1,"));
-    EXPECT_TRUE(listRuns(cfg_.cacheDir()).empty());
+    EXPECT_TRUE(listRuns(cfg_.runsDir()).empty());
 }
 
 TEST_F(RestoreCommands, RestoreById)
 {
     const auto file = deleteFile("a.txt", "alpha");
-    const auto id = listRuns(cfg_.cacheDir()).front().id;
+    const auto id = listRuns(cfg_.runsDir()).front().id;
 
     EXPECT_EQ(run({"--restore", id.c_str()}), 0);
     EXPECT_TRUE(fs::exists(file));
@@ -262,7 +262,7 @@ TEST_F(RestoreCommands, DryRunRestoresNothing)
     EXPECT_EQ(run({"--restore", "latest"}), 0);
     EXPECT_FALSE(fs::exists(file));
     EXPECT_TRUE(out_.str().contains("Would restore: 1,"));
-    EXPECT_EQ(listRuns(cfg_.cacheDir()).size(), 1U);
+    EXPECT_EQ(listRuns(cfg_.runsDir()).size(), 1U);
 }
 
 TEST_F(RestoreCommands, IncompleteRestoreReturnsTwo)
@@ -290,10 +290,10 @@ TEST_F(RestoreCommands, DryRunWithConflictReturnsZero)
     EXPECT_FALSE(out_.str().contains("again"));
 }
 
-TEST_F(RestoreCommands, ListFailsWhenCacheDirCannotBeListed)
+TEST_F(RestoreCommands, ListFailsWhenRunsDirCannotBeListed)
 {
-    fs::create_directories(cfg_.cacheDir().parent_path());
-    core::file::write(cfg_.cacheDir(), "not a directory");
+    fs::create_directories(cfg_.runsDir().parent_path());
+    core::file::write(cfg_.runsDir(), "not a directory");
 
     EXPECT_THROW(run({"--list-runs"}), fs::filesystem_error);
     EXPECT_FALSE(out_.str().contains("No restorable runs"));

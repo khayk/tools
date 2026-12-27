@@ -16,10 +16,13 @@
 #include <core/utils/Sys.h>
 #include <core/utils/Str.h>
 #include <core/utils/Dirs.h>
+#include <core/utils/Trash.h>
 
 #include <format>
 #include <cxxopts.hpp>
 
+#include <csignal>
+#include <cstdlib>
 #include <memory>
 #include <system_error>
 #include <iostream>
@@ -36,9 +39,28 @@ std::unique_ptr<IDeletionStrategy> createDeletionStrategy(const Config& cfg)
         return std::make_unique<DryRunDelete>();
     }
 
-    return std::make_unique<BackupAndDelete>(cfg.cacheDir());
+    if (core::file::isTrashSupported())
+    {
+        return std::make_unique<TrashDelete>(cfg.runsDir());
+    }
+
+    return std::make_unique<BackupAndDelete>(cfg.runsDir());
 }
 
+void showCursor()
+{
+    std::cout << "\x1b[?25h" << std::flush;
+}
+
+// The cursor is hidden while a stage is displayed, don't leave the terminal without it
+void showCursorOnExit()
+{
+    std::atexit(showCursor);
+    std::signal(SIGINT, [](int) {
+        showCursor();
+        std::_Exit(130); // The usual exit code after Ctrl+C
+    });
+}
 
 } // namespace
 } // namespace tools::dups
@@ -95,8 +117,12 @@ int main(int argc, const char* argv[])
 
         // Progress rewrites a single line, which only makes sense on a terminal
         core::sys::prepareTerminal();
-        Progress progress(core::sys::isOutputRedirected() ? nullptr : &std::cout,
-                          cfg.updateFrequency());
+        const bool redirected = core::sys::isOutputRedirected();
+        if (!redirected)
+        {
+            showCursorOnExit();
+        }
+        Progress progress(redirected ? nullptr : &std::cout, cfg.updateFrequency());
 
         if (const auto exitCode = runRestoreCommands(result, cfg, progress, std::cout))
         {
@@ -138,6 +164,11 @@ int main(int argc, const char* argv[])
         DeletionContext ctx {*strategy, progress, io, state};
 
         deleteDuplicates(detector, ctx);
+
+        if (const auto notice = strategy->notice(); !notice.empty())
+        {
+            std::cout << '\n' << notice << '\n';
+        }
     }
     catch (const std::system_error& se)
     {

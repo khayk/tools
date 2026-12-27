@@ -1,8 +1,11 @@
 #pragma once
 
 #include <duplicates/Journal.h>
+#include <core/utils/Trash.h>
 
 #include <filesystem>
+#include <functional>
+#include <string>
 
 namespace fs = std::filesystem;
 
@@ -14,6 +17,14 @@ public:
     virtual ~IDeletionStrategy() = default;
 
     virtual void remove(const fs::path& file) const = 0;
+
+    /**
+     * @brief What the user should know at the end, empty if there is nothing to tell.
+     */
+    virtual std::string notice() const
+    {
+        return {};
+    }
 };
 
 
@@ -24,15 +35,56 @@ public:
 };
 
 
+/**
+ * @brief Directory of a single run, named after the time it started. It is removed at
+ *        the end if the run deleted nothing.
+ */
+class RunDir
+{
+    fs::path path_;
+
+public:
+    explicit RunDir(const fs::path& runsDir);
+    ~RunDir();
+
+    RunDir(const RunDir&) = delete;
+    RunDir& operator=(const RunDir&) = delete;
+
+    const fs::path& path() const noexcept;
+};
+
+
+/**
+ * @brief Moves the files to the trash of their drive. The run directory holds only the
+ *        journal.
+ */
+class TrashDelete : public IDeletionStrategy
+{
+public:
+    using MoveToTrash = std::function<fs::path(const fs::path&)>;
+
+    explicit TrashDelete(const fs::path& runsDir,
+                         MoveToTrash moveToTrash = core::file::moveToTrash);
+
+    void remove(const fs::path& file) const override;
+    std::string notice() const override;
+
+    const fs::path& runDir() const noexcept;
+
+private:
+    MoveToTrash moveToTrash_;
+    RunDir runDir_;
+    mutable JournalWriter journal_;
+};
+
+
 class BackupAndDelete : public IDeletionStrategy
 {
-    fs::path backupDir_;
-    fs::path runDir_;
+    RunDir runDir_;
     mutable JournalWriter journal_;
 
 public:
-    BackupAndDelete(fs::path backupDir);
-    ~BackupAndDelete() override;
+    explicit BackupAndDelete(const fs::path& backupDir);
 
     void remove(const fs::path& file) const override;
 

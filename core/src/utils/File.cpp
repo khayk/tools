@@ -274,6 +274,18 @@ bool shouldExclude(const fs::path& path, const std::vector<std::regex>& rules)
 }
 
 
+// Runs for every path, so it has to be cheap
+bool isTrashDir(const fs::path& path)
+{
+    const auto name = path2s(path.filename());
+
+    return name == ".Trash" || name == ".Trashes" ||           // macOS
+           name == "$RECYCLE.BIN" || name == "$Recycle.Bin" || // Windows
+           name.starts_with(".Trash-") ||                      // Linux, other drives
+           (name == "Trash" && path.parent_path().filename() == "share");
+}
+
+
 void enumPathsRecursive(const fs::path& dir,
                         const std::vector<std::regex>& exclusionPatterns,
                         const PathCallback& cb)
@@ -295,7 +307,8 @@ void enumPathsRecursive(const fs::path& dir,
         const auto& currentPath = it->path();
         std::error_code statusEc {};
 
-        if (shouldExclude(currentPath, exclusionPatterns) || it->is_symlink(statusEc))
+        if (isTrashDir(currentPath) || shouldExclude(currentPath, exclusionPatterns) ||
+            it->is_symlink(statusEc))
         {
             // Skip the entry and, if it is a directory, do not descend into it.
             it.disable_recursion_pending();

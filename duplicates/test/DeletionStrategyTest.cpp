@@ -29,6 +29,81 @@ TEST(DeletionStrategyTest, PermanentDelete)
     EXPECT_FALSE(fs::exists(file));
 }
 
+class TrashDeleteTest : public testing::Test
+{
+protected:
+    MuteLogger mute;
+    file::TempDir data {"dups"};
+    fs::path runsDir {data.path() / "runs"};
+    fs::path file {data.path() / "photo.jpg"};
+    fs::path trashed {data.path() / "in the trash.jpg"}; // may get another name
+
+    void SetUp() override
+    {
+        file::write(file, "content");
+    }
+
+    fs::path moveToTrash(const fs::path& path) const
+    {
+        fs::rename(path, trashed);
+        return trashed;
+    }
+
+    TrashDelete makeStrategy() const
+    {
+        return TrashDelete(runsDir, [this](const fs::path& path) {
+            return moveToTrash(path);
+        });
+    }
+};
+
+TEST_F(TrashDeleteTest, RecordsWhereTheFileIs)
+{
+    const auto strategy = makeStrategy();
+    EXPECT_TRUE(strategy.notice().empty());
+
+    strategy.remove(file);
+    strategy.remove(file); // no-op, the file is already deleted
+
+    EXPECT_FALSE(fs::exists(file));
+    EXPECT_TRUE(fs::exists(trashed));
+
+    const std::vector<JournalEntry> expected {{file, trashed}};
+    EXPECT_EQ(readJournal(strategy.runDir() / JOURNAL_FILE_NAME), expected);
+    EXPECT_TRUE(strategy.notice().contains(
+        "--restore " + file::path2s(strategy.runDir().filename())));
+}
+
+TEST_F(TrashDeleteTest, LeavesNoRunDirIfNothingIsDeleted)
+{
+    {
+        const auto strategy = makeStrategy();
+        EXPECT_TRUE(fs::exists(strategy.runDir()));
+    }
+    EXPECT_TRUE(fs::is_empty(runsDir));
+}
+
+TEST_F(TrashDeleteTest, KeepsFileIfThereIsNoTrash)
+{
+    const TrashDelete strategy(runsDir, [](const fs::path&) -> fs::path {
+        throw std::runtime_error("no trash");
+    });
+
+    EXPECT_THROW(strategy.remove(file), std::runtime_error);
+    EXPECT_TRUE(fs::exists(file));
+    EXPECT_TRUE(strategy.notice().empty());
+}
+
+TEST_F(TrashDeleteTest, PutsFileBackIfItCannotBeRecorded)
+{
+    const auto strategy = makeStrategy();
+    fs::remove(strategy.runDir()); // the journal can't be created
+
+    EXPECT_THROW(strategy.remove(file), std::system_error);
+    EXPECT_TRUE(fs::exists(file));
+    EXPECT_FALSE(fs::exists(trashed));
+}
+
 TEST(DeletionStrategyTest, BackupAndDelete)
 {
     MuteLogger mute;

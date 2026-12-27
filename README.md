@@ -35,7 +35,7 @@ cmake --preset vcpkg-debug          # configure → build/debug/
 cmake --build --preset vcpkg-debug  # build
 ```
 
-Available presets: `vcpkg-debug`, `vcpkg-release`, `vcpkg-gcc15-debug`, `vcpkg-clang-debug`, `vcpkg-coverage`.
+Available presets: `vcpkg-debug`, `vcpkg-release`, `vcpkg-gcc15-debug`, `vcpkg-gcc16-debug`, `vcpkg-clang-debug`, `vcpkg-coverage`.
 
 Add `-DTOOLS_TIDY=ON` to enable clang-tidy static analysis during configure.
 

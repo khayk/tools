@@ -33,6 +33,9 @@ public:
     const fs::path& dataDir() const noexcept;
     const fs::path& cacheDir() const noexcept;
 
+    /// Holds a directory for each run that deleted something
+    const fs::path& runsDir() const noexcept;
+
     const fs::path& allFilesPath() const noexcept;
     void setAllFilesPath(fs::path path);
 
@@ -82,6 +85,7 @@ private:
     std::vector<std::regex> exclusionPatterns_;
     fs::path dataDir_;
     fs::path cacheDir_;
+    fs::path runsDir_;
     fs::path allFilesPath_;
     fs::path dupFilesPath_;
     fs::path ignFilesPath_;

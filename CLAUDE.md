@@ -20,7 +20,7 @@ cmake -B build -S . -DCMAKE_BUILD_TYPE=Debug
 cmake --build build --parallel 8 --config Debug
 ```
 
-Available presets: `vcpkg-debug`, `vcpkg-release`, `vcpkg-gcc15-debug`, `vcpkg-clang-debug`, `vcpkg-coverage`.
+Available presets: `vcpkg-debug`, `vcpkg-release`, `vcpkg-gcc15-debug`, `vcpkg-gcc16-debug`, `vcpkg-clang-debug`, `vcpkg-coverage`.
 
 Enable clang-tidy checks: add `-DTOOLS_TIDY=ON` to configure step.
 

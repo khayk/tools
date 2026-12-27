@@ -56,7 +56,7 @@ std::optional<JournalEntry> parseEntry(std::string_view line)
     return JournalEntry {utf8ToPath(original), utf8ToPath(backup)};
 }
 
-std::vector<JournalEntry> readJournal(const fs::path& file)
+std::vector<JournalEntry> readJournal(const fs::path& file, size_t* malformed)
 {
     // A plain stream rather than core::file::readLines: the journal may still be
     // open by a JournalWriter, and the memory-mapped reader requests a share mode
@@ -72,6 +72,7 @@ std::vector<JournalEntry> readJournal(const fs::path& file)
     std::vector<JournalEntry> entries;
     std::string line;
     size_t lineNo = 0;
+    size_t skipped = 0;
 
     while (std::getline(in, line))
     {
@@ -88,10 +89,15 @@ std::vector<JournalEntry> readJournal(const fs::path& file)
         }
         else
         {
+            ++skipped;
             spdlog::warn("Skipping malformed journal line {} in: {}", lineNo, file);
         }
     }
 
+    if (malformed)
+    {
+        *malformed = skipped;
+    }
     return entries;
 }
 

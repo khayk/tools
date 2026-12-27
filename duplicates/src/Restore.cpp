@@ -27,15 +27,16 @@ enum class Action : uint8_t
     Restore,
     DropIdentical,
     Conflict,
-    Missing
+    Missing,
+    Unreachable
 };
 
 bool pathTaken(const fs::path& path)
 {
     // Look at the link itself: a dangling symlink still occupies the path and
-    // must not be overwritten.
-    std::error_code ec;
-    return fs::exists(fs::symlink_status(path, ec));
+    // must not be overwritten. Throws if the path can't be checked (e.g. no
+    // permission), which is not the same as nothing being there.
+    return fs::exists(fs::symlink_status(path));
 }
 
 bool sameContent(const fs::path& a, const fs::path& b)
@@ -53,7 +54,9 @@ Action classify(const JournalEntry& entry)
 {
     if (!pathTaken(entry.backup))
     {
-        return Action::Missing;
+        // An emptied trash still has its directory, a disconnected drive doesn't
+        return fs::exists(entry.backup.parent_path()) ? Action::Missing
+                                                      : Action::Unreachable;
     }
 
     if (!pathTaken(entry.original))
@@ -63,6 +66,38 @@ Action classify(const JournalEntry& entry)
 
     return sameContent(entry.original, entry.backup) ? Action::DropIdentical
                                                      : Action::Conflict;
+}
+
+/**
+ * @brief Remove what the trash remembers about a file that just left it. Windows and
+ *        Linux do it only for the files restored in the file manager.
+ */
+void removeTrashRecord([[maybe_unused]] const fs::path& backup)
+{
+#ifdef _WIN32
+    // $Recycle.Bin\<user>\$R123456.txt is described by $I123456.txt next to it
+    const auto dir = backup.parent_path();
+    auto name = backup.filename().wstring();
+
+    // The case differs between drives
+    if (name.starts_with(L"$R") &&
+        _wcsicmp(dir.parent_path().filename().c_str(), L"$Recycle.Bin") == 0)
+    {
+        name[1] = L'I';
+        std::error_code ec; // the file is already restored, so not worth failing
+        fs::remove(dir / name, ec);
+    }
+#elif defined(__linux__)
+    // Trash/files/a.txt is described by Trash/info/a.txt.trashinfo
+    const auto dir = backup.parent_path();
+    if (dir.filename() == "files")
+    {
+        auto name = backup.filename();
+        name += ".trashinfo";
+        std::error_code ec; // the file is already restored, so not worth failing
+        fs::remove(dir.parent_path() / "info" / name, ec);
+    }
+#endif
 }
 
 void moveBack(const JournalEntry& entry)
@@ -94,6 +129,7 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                 if (!dryRun)
                 {
                     moveBack(entry);
+                    removeTrashRecord(entry.backup);
                 }
                 spdlog::info("{}: {}",
                              dryRun ? "Would restore" : "Restored",
@@ -105,6 +141,7 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                 if (!dryRun)
                 {
                     fs::remove(entry.backup);
+                    removeTrashRecord(entry.backup);
                 }
                 spdlog::info("Already present with identical content: {}",
                              entry.original);
@@ -124,6 +161,12 @@ void process(const JournalEntry& entry, bool dryRun, RestoreReport& report)
                              entry.backup,
                              entry.original);
                 report.missing.push_back(entry);
+                break;
+
+            case Action::Unreachable:
+                spdlog::warn("Backup not reachable, is the drive connected? {}",
+                             entry.backup);
+                report.unreachable.push_back(entry);
                 break;
         }
     }
@@ -150,6 +193,10 @@ void rewriteJournal(const fs::path& journal, const RestoreReport& report)
         {
             writer.append(failure.entry);
         }
+        for (const auto& entry : report.unreachable)
+        {
+            writer.append(entry);
+        }
     }
     fs::rename(tmp, journal);
 }
@@ -166,9 +213,21 @@ void removeEmptyDirs(const fs::path& runDir)
     }
 }
 
-void cleanUp(const fs::path& runDir, const fs::path& journal, RestoreReport& report)
+void cleanUp(const fs::path& runDir,
+             const fs::path& journal,
+             size_t malformed,
+             RestoreReport& report)
 {
     const auto marker = runDir / PARTIAL_MARKER;
+
+    // These lines may be the only trace of files that are not restored
+    if (malformed > 0)
+    {
+        core::file::write(marker, "");
+        throw std::runtime_error(
+            std::format("The journal is kept, it has unreadable lines: {}",
+                        malformed));
+    }
 
     // Each step is ordered so that stopping after it leaves a state that a
     // repeated restore handles: a run marked partial whose journal still lists
@@ -253,12 +312,12 @@ std::optional<size_t> countEntries(const fs::path& journal)
 size_t RestoreReport::total() const noexcept
 {
     return restored.size() + identical.size() + conflicts.size() + missing.size() +
-           failed.size();
+           unreachable.size() + failed.size();
 }
 
 bool RestoreReport::complete() const noexcept
 {
-    return conflicts.empty() && failed.empty();
+    return conflicts.empty() && failed.empty() && unreachable.empty();
 }
 
 RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
@@ -271,7 +330,8 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
             std::format("Not a run directory, journal not found: {}", journal));
     }
 
-    const auto entries = readJournal(journal);
+    size_t malformed = 0;
+    const auto entries = readJournal(journal, &malformed);
     spdlog::trace("{} {} entries from: {}",
                   opts.dryRun ? "Checking" : "Restoring",
                   entries.size(),
@@ -305,7 +365,7 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
         // the report, which is the only account of what happened.
         try
         {
-            cleanUp(runDir, journal, report);
+            cleanUp(runDir, journal, malformed, report);
         }
         catch (const std::exception& ex)
         {
@@ -317,11 +377,12 @@ RestoreReport restoreRun(const fs::path& runDir, const RestoreOptions& opts)
     }
 
     spdlog::trace("Restored: {}, identical: {}, conflicts: {}, missing: {}, "
-                  "failed: {}",
+                  "unreachable: {}, failed: {}",
                   report.restored.size(),
                   report.identical.size(),
                   report.conflicts.size(),
                   report.missing.size(),
+                  report.unreachable.size(),
                   report.failed.size());
 
     return report;

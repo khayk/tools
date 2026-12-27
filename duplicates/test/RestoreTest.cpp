@@ -2,9 +2,11 @@
 
 #include <duplicates/Restore.h>
 #include <duplicates/DeletionStrategy.h>
+#include <core/utils/Dirs.h>
 #include <core/utils/File.h>
 #include <core/utils/Log.h>
 
+#include <cstdlib>
 #include <format>
 #include <fstream>
 #include <sstream>
@@ -37,7 +39,19 @@ protected:
     void SetUp() override
     {
         fs::create_directories(srcDir_);
+#ifdef __linux__
+        ::setenv("HOME", data_.path().c_str(), 1); // it holds the trash
+#endif
     }
+
+#ifdef __linux__
+    std::string oldHome_ {dirs::home().native()};
+
+    void TearDown() override
+    {
+        ::setenv("HOME", oldHome_.c_str(), 1);
+    }
+#endif
 
     fs::path makeFile(const fs::path& relPath, std::string_view text)
     {
@@ -92,6 +106,115 @@ TEST_F(RestoreTest, RestoresAllFilesAndRemovesRunDir)
     EXPECT_EQ(content(a), "alpha");
     EXPECT_EQ(content(b), "beta");
     EXPECT_EQ(content(c), "gamma");
+}
+
+TEST_F(RestoreTest, RestoresFromTheRealTrash)
+{
+    if (!file::isTrashSupported())
+    {
+        GTEST_SKIP() << "no trash on this platform";
+    }
+
+    const auto moved = makeFile("dups-restore-moved.txt", "alpha");
+    const auto same = makeFile("dups-restore-same.txt", "beta");
+    fs::path runDir;
+    {
+        const TrashDelete strategy(backupDir_);
+        strategy.remove(moved);
+        strategy.remove(same);
+        runDir = strategy.runDir();
+    }
+    file::write(same, "beta"); // its copy in the trash is dropped
+
+    const auto entries = journalOf(runDir);
+    ASSERT_EQ(entries.size(), 2U);
+
+#ifdef _WIN32
+    // The Recycle Bin describes $R123456.txt in $I123456.txt
+    std::vector<fs::path> records;
+    for (const auto& entry : entries)
+    {
+        auto name = entry.backup.filename().wstring();
+        ASSERT_TRUE(name.starts_with(L"$R"));
+        name[1] = L'I';
+        records.push_back(entry.backup.parent_path() / name);
+        EXPECT_TRUE(fs::exists(records.back()));
+    }
+#elif defined(__linux__)
+    // files/a.txt is described by info/a.txt.trashinfo
+    std::vector<fs::path> records;
+    for (const auto& entry : entries)
+    {
+        auto name = entry.backup.filename();
+        name += ".trashinfo";
+        records.push_back(entry.backup.parent_path().parent_path() / "info" / name);
+        EXPECT_TRUE(fs::exists(records.back()));
+    }
+#endif
+
+    const auto report = restoreRun(runDir);
+
+    EXPECT_EQ(report.restored.size(), 1U);
+    EXPECT_EQ(report.identical.size(), 1U);
+    EXPECT_TRUE(report.runDirRemoved);
+    EXPECT_EQ(content(moved), "alpha");
+
+    for (const auto& entry : entries)
+    {
+        EXPECT_FALSE(fs::exists(entry.backup));
+    }
+
+#if defined(_WIN32) || defined(__linux__)
+    for (const auto& record : records)
+    {
+        EXPECT_FALSE(fs::exists(record));
+    }
+#endif
+}
+
+#ifdef __linux__
+TEST_F(RestoreTest, IgnoresLaterFileWithTheSameName)
+{
+    const auto first = makeFile("a/photo.jpg", "first");
+    const auto later = makeFile("b/photo.jpg", "later");
+    fs::path runDir;
+    {
+        const TrashDelete strategy(backupDir_);
+        strategy.remove(first);
+        runDir = strategy.runDir();
+    }
+
+    // The trash is emptied and used again
+    const auto trashed = journalOf(runDir).front().backup;
+    fs::remove(trashed);
+    fs::remove(trashed.parent_path().parent_path() / "info" /
+               (trashed.filename().native() + ".trashinfo"));
+    TrashDelete(backupDir_).remove(later);
+
+    const auto report = restoreRun(runDir);
+    EXPECT_EQ(report.missing.size(), 1U);
+    EXPECT_EQ(report.total(), 1U);
+    EXPECT_FALSE(fs::exists(first));
+}
+#endif
+
+TEST_F(RestoreTest, KeepsJournalWithUnreadableLines)
+{
+    const auto a = makeFile("a.txt", "alpha");
+    const auto b = makeFile("b.txt", "beta");
+    const auto runDir = deleteRun({a, b});
+
+    // The app was killed while writing the last line
+    const auto journal = runDir / JOURNAL_FILE_NAME;
+    fs::resize_file(journal, fs::file_size(journal) - 10);
+    const auto before = content(journal);
+
+    const auto report = restoreRun(runDir);
+
+    EXPECT_EQ(report.restored.size(), 1U);
+    EXPECT_TRUE(report.cleanupError.has_value());
+    EXPECT_FALSE(report.runDirRemoved);
+    EXPECT_EQ(content(journal), before);
 }
 
 TEST_F(RestoreTest, RecreatesRemovedParentDirectories)
@@ -191,6 +314,40 @@ TEST_F(RestoreTest, SkipsEntriesWhoseBackupIsMissing)
     EXPECT_FALSE(fs::exists(lost));
 }
 
+TEST_F(RestoreTest, KeepsEntriesWhileTheDriveIsDisconnected)
+{
+    const auto drive = data_.path() / "drive";
+    const auto trash = drive / ".Trashes";
+    fs::create_directories(trash);
+    const auto file = drive / "photo.jpg";
+    file::write(file, "photo");
+
+    fs::path runDir;
+    {
+        const TrashDelete strategy(backupDir_, [&trash](const fs::path& path) {
+            auto trashed = trash / path.filename();
+            fs::rename(path, trashed);
+            return trashed;
+        });
+        strategy.remove(file);
+        runDir = strategy.runDir();
+    }
+    const auto journal = journalOf(runDir);
+    fs::rename(drive, data_.path() / "disconnected");
+
+    const auto report = restoreRun(runDir);
+
+    EXPECT_EQ(report.unreachable, journal);
+    EXPECT_EQ(report.total(), 1U);
+    EXPECT_FALSE(report.complete());
+    EXPECT_EQ(journalOf(runDir), journal);
+
+    // Works after connecting it again
+    fs::rename(data_.path() / "disconnected", drive);
+    EXPECT_TRUE(restoreRun(runDir).runDirRemoved);
+    EXPECT_EQ(content(file), "photo");
+}
+
 TEST_F(RestoreTest, DryRunChangesNothing)
 {
     const auto toRestore = makeFile("restore.txt", "restore me");
@@ -238,6 +395,33 @@ TEST_F(RestoreTest, ReportsFailureAndKeepsBackup)
 
     const std::vector<JournalEntry> pending {report.failed.front().entry};
     EXPECT_EQ(journalOf(runDir), pending);
+}
+
+TEST_F(RestoreTest, KeepsEntriesWhoseBackupCannotBeChecked)
+{
+    const auto file = makeFile("a.txt", "alpha");
+    const auto runDir = deleteRun({file});
+    const auto journal = journalOf(runDir);
+    const auto& backup = journal.front().backup;
+
+    fs::permissions(backup.parent_path(), fs::perms::none);
+    if (std::ifstream(backup))
+    {
+        fs::permissions(backup.parent_path(), fs::perms::owner_all);
+        GTEST_SKIP() << "permissions not enforced (running as root or on Windows)";
+    }
+
+    const auto report = restoreRun(runDir);
+    fs::permissions(backup.parent_path(), fs::perms::owner_all);
+
+    EXPECT_EQ(report.failed.size(), 1U);
+    EXPECT_EQ(report.total(), 1U);
+    ASSERT_TRUE(fs::exists(runDir / JOURNAL_FILE_NAME));
+    EXPECT_EQ(journalOf(runDir), journal);
+
+    // Works once the backup is accessible again
+    EXPECT_TRUE(restoreRun(runDir).runDirRemoved);
+    EXPECT_EQ(content(file), "alpha");
 }
 
 TEST_F(RestoreTest, KeepsUnexpectedFilesInRunDir)
