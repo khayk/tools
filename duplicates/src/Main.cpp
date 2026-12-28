@@ -160,7 +160,7 @@ int main(int argc, const char* argv[])
         state.keepFrom.add(cfg.dirsToKeepFrom());
         state.deleteFrom.add(cfg.dirsToDeleteFrom());
 
-        StreamIO io(std::cout, std::cin);
+        StreamIO io(std::cout, std::cin, !redirected);
         DeletionContext ctx {*strategy, progress, io, state};
 
         deleteDuplicates(detector, ctx);

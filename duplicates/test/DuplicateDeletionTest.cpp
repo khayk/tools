@@ -325,7 +325,7 @@ TEST_F(DuplicateDeletionTest, DeleteFilesInteractively_ConsecutiveCalls)
             EXPECT_TRUE(p.string() != "file1.txt");
         });
 
-    in.str("1\n\n"); // Keeps the first file during each call
+    in.str("1\n1\n"); // Keeps the first file during each call
 
     EXPECT_EQ(deleteInteractively(files, ctx), Flow::Done);
     EXPECT_EQ(deleteInteractively(filesCopy, ctx), Flow::Done);
@@ -486,7 +486,7 @@ TEST_F(DuplicateDeletionTest, DeleteDuplicates_AsksIfListsContradict)
 
     // Both groups were asked about
     EXPECT_TRUE(out.str().contains("misc/a.txt"));
-    EXPECT_TRUE(out.str().contains("photos/b.txt"));
+    EXPECT_TRUE(out.str().contains("(1)  b.txt"));
 }
 
 TEST_F(DuplicateDeletionTest, DeleteDuplicates_ExpectedFilesSelectively)
@@ -540,6 +540,36 @@ TEST_F(DuplicateDeletionTest, ViewPaths_WithEntries)
     EXPECT_TRUE(out.str().contains("Delete from paths:"));
 }
 
+TEST_F(DuplicateDeletionTest, DisplayPathOptions_CommonDirIsShownOnce)
+{
+    EXPECT_CALL(strategy, remove(testing::_)).Times(0);
+
+    PathsVec files {"/data/new/f.iso", "/data/new/old/f.iso", "/data/newer/f.iso"};
+    for (auto& file : files)
+    {
+        file.make_preferred();
+    }
+
+    in.str("q\n");
+    deleteInteractively(files, ctx, "3 copies\n");
+
+    const auto dir = fs::path("/data/").make_preferred().string();
+    const auto second = fs::path("new/old/f.iso").make_preferred().string();
+    EXPECT_TRUE(out.str().contains("3 copies\n" + dir + "\n\n  (1)  "));
+    EXPECT_TRUE(out.str().contains("  (2)  " + second + '\n'));
+}
+
+TEST_F(DuplicateDeletionTest, DisplayPathOptions_NoCommonDir)
+{
+    EXPECT_CALL(strategy, remove(testing::_)).Times(0);
+    PathsVec files {"/one/f.iso", "/two/f.iso"};
+
+    in.str("q\n");
+    deleteInteractively(files, ctx);
+
+    EXPECT_TRUE(out.str().contains("  (1)  /one/f.iso\n  (2)  /two/f.iso\n"));
+}
+
 TEST_F(DuplicateDeletionTest, DisplayPathOptions_Elision)
 {
     PathsVec files;
@@ -553,7 +583,7 @@ TEST_F(DuplicateDeletionTest, DisplayPathOptions_Elision)
     in.str("1\n");
     EXPECT_EQ(deleteInteractively(files, ctx), Flow::Done);
 
-    EXPECT_TRUE(out.str().contains(": ..."));
+    EXPECT_TRUE(out.str().contains("   (9)  f9.txt\n  ...\n  (11)  f11.txt\n"));
 }
 
 TEST_F(DuplicateDeletionTest, EditKeepFromList_AddPath)

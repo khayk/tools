@@ -3,6 +3,7 @@
 #include <format>
 #include <ostream>
 #include <istream>
+#include <regex>
 
 namespace tools::dups {
 
@@ -28,14 +29,20 @@ Action& MenuEntry::action() noexcept
     return action_;
 }
 
-Menu::Menu(std::string_view title)
+Menu::Menu(std::string_view title, std::string text)
     : title_(title)
+    , text_(std::move(text))
 {
 }
 
 const std::string& Menu::getTitle() const noexcept
 {
     return title_;
+}
+
+const std::string& Menu::getText() const noexcept
+{
+    return text_;
 }
 
 Menu::Children& Menu::children() noexcept
@@ -108,26 +115,17 @@ Navigation UserIO::run(Menu& m, bool isChild)
     return Navigation::Continue;
 }
 
-void UserIO::printText(std::string_view text)
-{
-    std::ignore = text;
-}
-
 const std::string& UserIO::currentPrompt() const noexcept
 {
     return prompt_;
 }
 
 
-StreamIO::StreamIO(std::ostream& out, std::istream& in)
+StreamIO::StreamIO(std::ostream& out, std::istream& in, bool isTerminal)
     : out_(out)
     , in_(in)
+    , isTerminal_(isTerminal)
 {
-}
-
-void StreamIO::printText(std::string_view text)
-{
-    out_ << text;
 }
 
 std::ostream& StreamIO::out()
@@ -137,19 +135,37 @@ std::ostream& StreamIO::out()
 
 void StreamIO::printOptions(const Menu& m, bool isChild)
 {
-    out_ << std::format("{:-^60s}\n", std::format("> {} <", m.getTitle()));
+    std::string title = m.getTitle();
+    std::string text = m.getText().empty() ? "\n" : "\n" + m.getText() + "\n";
 
     for (const auto& child : m.children())
     {
-        out_ << std::format("  {}\n", child->getTitle());
+        // The numbers to choose from are explained by the text
+        if (!child->getTitle().empty())
+        {
+            text += std::format("  {}\n", child->getTitle());
+        }
     }
 
     if (isChild)
     {
-        out_ << "  [b] Back\n";
+        text += "  (b)  Back\n";
     }
 
-    out_ << "  [q] Quit\n";
+    text += "  (q)  Quit\n";
+
+    if (isTerminal_)
+    {
+        static const std::regex key(R"((\n *)(\(\w+\)))");
+        static const std::regex details(R"(\n([^ \n].*))");
+
+        title = std::format("\x1b[1m{}\x1b[0m", title);                 // bold
+        text = std::regex_replace(text, key, "$1\x1b[36m$2\x1b[0m");    // cyan
+        text = std::regex_replace(text, details, "\n\x1b[2m$1\x1b[0m"); // dim
+        out_ << "\r\x1b[K"; // The cursor may be on an unfinished progress line
+    }
+
+    out_ << std::format("\n{}\n{}\n", title, text);
 }
 
 void StreamIO::invalidInput()
@@ -163,18 +179,15 @@ std::string StreamIO::prompt()
 
     while (in_ && input.empty())
     {
-        out_ << "> ";
+        out_ << "Choice: ";
         std::getline(in_, input);
-
-        if (in_ && input.empty())
-        {
-            input = prevInput_;
-        }
     }
 
-    if (!input.empty())
+    // Clear after the answer, not before the question. This way whatever is printed in
+    // between, such as an error, stays visible above the next question.
+    if (isTerminal_)
     {
-        prevInput_ = input;
+        out_ << "\x1b[H\x1b[J";
     }
 
     return input;
@@ -183,6 +196,12 @@ std::string StreamIO::prompt()
 Matcher Matchers::Range(int min, int max)
 {
     return [min, max](const std::string& s) {
+        // Otherwise "1i" is taken as 1
+        if (s.find_first_not_of("0123456789") != std::string::npos)
+        {
+            return false;
+        }
+
         int def {max + 1};
         auto val = core::num::s2num(s, def);
         return val >= min && val <= max;

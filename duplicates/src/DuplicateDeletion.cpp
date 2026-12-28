@@ -5,6 +5,7 @@
 #include <core/utils/Number.h>
 #include <core/utils/File.h>
 #include <core/utils/FmtExt.h>
+#include <core/utils/Str.h>
 
 #include <algorithm>
 #include <iterator>
@@ -86,18 +87,14 @@ void displayPaths(const std::string_view desc, const Paths& paths, std::ostream&
 
 void menuOption(Menu& menu, std::string_view title, char key, Action action)
 {
-    std::string menuLabel = std::format("[{}] {}", key, title);
+    std::string menuLabel = std::format("({})  {}", key, title);
 
     menu.add(menuLabel, Matchers::Key(key), std::move(action));
 }
 
 void menuOption(Menu& menu, size_t count, Action action)
 {
-    std::string menuLabel = std::format("[?] Number between 1 and {}", count);
-
-    menu.add(menuLabel,
-             Matchers::Range(1, static_cast<int>(count)),
-             std::move(action));
+    menu.add("", Matchers::Range(1, static_cast<int>(count)), std::move(action));
 }
 
 void openDirectories(const PathsVec& files, const DirOpener& opener)
@@ -144,31 +141,43 @@ PathsVec createDirectoriesList(const PathsVec& files)
     return dirs;
 }
 
-// Handles the console rendering logic
-void displayPathOptions(std::ostream& out, const PathsVec& paths)
+// Numbers the paths. The directory they have in common is displayed only once, so it
+// is easy to see how they differ.
+std::string describePaths(const PathsVec& paths)
 {
     const size_t maxVisible = 10;
-    const int width = static_cast<int>(core::num::digits(paths.size()));
+    const auto width = core::num::digits(paths.size()) + 2;
+    auto dir = paths.front().parent_path();
+
+    while (dir.has_relative_path() &&
+           !std::ranges::all_of(paths, [&dir](const auto& path) {
+               return isWithin(dir, path.parent_path());
+           }))
+    {
+        dir = dir.parent_path();
+    }
+
+    const bool hasCommonDir = dir.has_relative_path();
+    std::string text = hasCommonDir ? core::file::path2s(dir / "") + "\n\n" : "\n";
 
     for (size_t i = 0; i < paths.size(); ++i)
     {
         if (i < maxVisible - 1 || i == paths.size() - 1)
         {
-            out << std::setw(width + 1) << (i + 1) << ": "
-                << std::quoted(core::file::path2s(paths[i])) << '\n';
+            const auto path =
+                hasCommonDir ? paths[i].lexically_relative(dir) : paths[i];
+            text += std::format("  {:>{}}  {}\n",
+                                std::format("({})", i + 1),
+                                width,
+                                core::file::path2s(path));
         }
         else if (i == maxVisible - 1)
         {
-            out << std::setw(width + 1) << " " << ": ...\n";
+            text += "  ...\n";
         }
     }
-}
 
-void displayPathOptions(std::string& out, const PathsVec& paths)
-{
-    std::ostringstream oss;
-    displayPathOptions(oss, paths);
-    out = oss.str();
+    return text;
 }
 
 template <typename Paths>
@@ -185,14 +194,11 @@ Navigation addPaths(const PathsVec& files,
         return Navigation::Continue;
     }
 
-    std::string out;
-    displayPathOptions(out, dirs);
-    io.printText(out);
-
-    Menu menu(listName);
+    Menu menu(listName, describePaths(dirs));
 
     menuOption(menu, dirs.size(), [&](UserIO& io) {
         auto index = core::num::s2num<size_t>(io.currentPrompt());
+        spdlog::info("Adding item: {}", dirs[index - 1]);
         paths.add(dirs[index - 1]);
         return Navigation::Continue;
     });
@@ -210,13 +216,10 @@ Navigation deletePaths(std::string_view listName, Paths& paths, UserIO& io)
     }
 
     PathsVec dirs;
-    std::string out;
     const auto& input = paths.paths();
     std::copy(input.begin(), input.end(), std::back_inserter(dirs));
-    displayPathOptions(out, dirs);
-    io.printText(out);
 
-    Menu menu(listName);
+    Menu menu(listName, describePaths(dirs));
 
     menuOption(menu, paths.size(), [&](UserIO& io) {
         // Range matcher guarantees index is in [1, dirs.size()], so access is safe
@@ -337,7 +340,9 @@ bool deduceTheOriginal(const IDeletionStrategy& strategy, PathsVec& files)
     return true;
 }
 
-Flow deleteInteractively(PathsVec& files, DeletionContext& ctx)
+Flow deleteInteractively(PathsVec& files,
+                         DeletionContext& ctx,
+                         const std::string& details)
 {
     const bool contradictory = std::ranges::any_of(files, [&ctx](const auto& file) {
         return isInBothLists(file, ctx);
@@ -355,9 +360,7 @@ Flow deleteInteractively(PathsVec& files, DeletionContext& ctx)
         return Flow::Done;
     }
 
-    displayPathOptions(ctx.io().out(), files);
-
-    Menu menu("Enter a number to keep, or select an action");
+    Menu menu("Which one do you want to keep?", details + describePaths(files));
 
     menuOption(menu, files.size(), [&](UserIO& io) {
         // User has chosen the number to KEEP.
@@ -370,7 +373,7 @@ Flow deleteInteractively(PathsVec& files, DeletionContext& ctx)
         return Navigation::Done;
     });
 
-    menuOption(menu, "Ignore", 'i', [&](UserIO&) {
+    menuOption(menu, "Ignore this group", 'i', [&](UserIO&) {
         spdlog::info("Ignoring group...");
         ctx.ignoredPaths().add(files);
         // The group is resolved; move on to the next one instead of
@@ -391,7 +394,7 @@ Flow deleteInteractively(PathsVec& files, DeletionContext& ctx)
         return editConfig(files, "delete-from list", ctx.deleteFromPaths(), io);
     });
 
-    menuOption(menu, "View keep/delete list", 'v', [&](UserIO&) {
+    menuOption(menu, "View keep/delete lists", 'v', [&](UserIO&) {
         displayPaths("Keep from paths:", ctx.keepFromPaths(), ctx.io().out());
         displayPaths("Delete from paths:", ctx.deleteFromPaths(), ctx.io().out());
         return Navigation::Continue;
@@ -492,7 +495,7 @@ public:
                 deleteFiles(ctx_.strategy(), autoDelete_);
             }
 
-            flow = handleReview(group);
+            flow = handleReview(group, groupIdx, totalGroups);
         }
 
         return flow != Flow::Quit;
@@ -502,7 +505,7 @@ private:
     void updateProgress(size_t current, size_t total)
     {
         ctx_.progress().update([&](auto& os) {
-            os << "Processing group " << current << " of " << total << '\n';
+            os << "Processing group " << current << " of " << total;
         });
     }
 
@@ -533,18 +536,23 @@ private:
         }
     }
 
-    Flow handleReview(const DupGroup& group)
+    Flow handleReview(const DupGroup& group, size_t groupIdx, size_t totalGroups)
     {
         if (selective_.size() <= 1)
         {
             return Flow::Done;
         }
 
-        ctx_.io().out() << "Size: " << group.entries.front().size
-                        << " SHA256: " << group.entries.front().sha256 << '\n';
+        const auto size = core::str::humanizeBytes(group.entries.front().size);
 
         std::ranges::sort(selective_);
-        return deleteInteractively(selective_, ctx_);
+        return deleteInteractively(selective_,
+                                   ctx_,
+                                   std::format("Group {} of {} · {} copies, {} each\n",
+                                               groupIdx,
+                                               totalGroups,
+                                               selective_.size(),
+                                               size));
     }
 };
 
@@ -553,9 +561,14 @@ void deleteDuplicates(const IDuplicateGroups& duplicates, DeletionContext& ctx)
 {
     GroupProcessor processor {ctx};
     size_t total = duplicates.numGroups();
+    size_t i = 0;
 
-    duplicates.enumGroups([&, i = 0ULL](const DupGroup& group) mutable {
+    duplicates.enumGroups([&](const DupGroup& group) {
         return processor.process(group, ++i, total);
+    });
+
+    ctx.progress().finish([&](auto& os) {
+        os << "Finished at group " << i << " of " << total;
     });
 }
 

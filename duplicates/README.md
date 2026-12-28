@@ -138,6 +138,8 @@ duplicates \
 - Otherwise, the tool prompts for each group. For example, files with the same name in
   different directories are never resolved by their names.
 - `--dry-run` logs what *would* be deleted without touching anything.
+- At the prompt, type the number of the file to keep or the letter of an action, then
+  press Enter. The directory the files have in common is displayed only once, above them.
 
 How each duplicate group is resolved:
 

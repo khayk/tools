@@ -44,11 +44,14 @@ class Menu
     using Children = std::vector<MenuPtr>;
     Children children_;
     std::string title_;
+    std::string text_;
 
 public:
-    Menu(std::string_view title);
+    /// The text is displayed between the title and the options
+    explicit Menu(std::string_view title, std::string text = {});
 
     const std::string& getTitle() const noexcept;
+    const std::string& getText() const noexcept;
     Children& children() noexcept;
     const Children& children() const noexcept;
 
@@ -65,7 +68,6 @@ public:
     virtual ~UserIO() = default;
 
     virtual Navigation run(Menu& m, bool isChild = true);
-    virtual void printText(std::string_view text);
 
     const std::string& currentPrompt() const noexcept;
 
@@ -78,13 +80,13 @@ private:
 
 class StreamIO : public UserIO
 {
-    std::string prevInput_;
     std::ostream& out_;
     std::istream& in_;
+    bool isTerminal_;
 
 public:
-    StreamIO(std::ostream& out, std::istream& in);
-    void printText(std::string_view text) override;
+    /// A terminal gets colors, and is cleared after each answer
+    StreamIO(std::ostream& out, std::istream& in, bool isTerminal = false);
     std::ostream& out();
 
 protected:

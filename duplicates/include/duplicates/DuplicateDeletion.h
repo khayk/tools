@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <functional>
 #include <filesystem>
+#include <string>
 
 
 namespace tools::dups {
@@ -97,12 +98,15 @@ enum class Flow : uint8_t
  *
  * @param files The vector of file paths to delete.
  * @param ctx Context for deletion process
+ * @param details Lines describing the files, displayed when asking the user
  *
  * @return Done if the operation was successful,
            Retry if the operation need to be retried again
            Quit if the user selected quit
  */
-Flow deleteInteractively(PathsVec& files, DeletionContext& ctx);
+Flow deleteInteractively(PathsVec& files,
+                         DeletionContext& ctx,
+                         const std::string& details = {});
 
 
 /**

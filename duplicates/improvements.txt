@@ -46,7 +46,7 @@
 17. [x] Command line `--scan-dir --dry-run` caused the application to run in a real mode, we want to exit if any input directory doesn't exists
 18. [x] Think how to make progress more beautiful
 19. [x] Duplicate detection logic made decision to delete an one of the duplicates arbitrarily. I want the process to be fully predictable, if in doubt, ask.
-20. [ ] Make menu more modern and pleasant. I really like how Powerlevel10k menu is working
+20. [x] Make menu more modern and pleasant. I really like how Powerlevel10k menu is working
 21. [ ] ignored.txt, keep.txt, delete.txt files are persistent between sessions and different folders and might results to surprising/unexpected results
 22. [ ] after deleting duplicate files, if it turned out that the folder became empty, delete that folder and go up till the root directory, as long as there are no file. In order to activate this type of deletion, introduce an command line options.
 23. [x] `--min-size` is 1024 bytes by default according to the help and the README, but it is 1 byte in reality (`applyDefaults` in `Config.cpp`), so tiny files are also deleted. Choose one

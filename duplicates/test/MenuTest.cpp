@@ -151,5 +151,52 @@ TEST(MenuTest, WrongInput)
     io.run(m, false);
 }
 
+TEST(MenuTest, EmptyLineDoesNotRepeatThePreviousAnswer)
+{
+    std::istringstream iss("1\n\n2\n");
+    std::ostringstream oss;
+    StreamIO io(oss, iss);
+    std::vector<std::string> answers;
+
+    Menu m("top");
+    m.add("range", Matchers::Range(1, 2), [&](UserIO& io) {
+        answers.push_back(io.currentPrompt());
+        return Navigation::Continue;
+    });
+    io.run(m, false);
+
+    EXPECT_THAT(answers, testing::ElementsAre("1", "2"));
+}
+
+TEST(MenuTest, RangeAcceptsOnlyNumbers)
+{
+    const auto range = Matchers::Range(1, 12);
+
+    EXPECT_TRUE(range("1"));
+    EXPECT_TRUE(range("12"));
+
+    for (const auto* input : {"", "0", "13", "1i", "1 2", "-1"})
+    {
+        EXPECT_FALSE(range(input)) << input;
+    }
+}
+
+TEST(MenuTest, TerminalGetsColorsAndIsClearedAfterTheAnswer)
+{
+    std::istringstream iss("q\n");
+    std::ostringstream oss;
+    StreamIO io(oss, iss, true);
+    Menu m("Which one?", "Details\n\n  (1)  first (2)\n");
+
+    io.run(m, false);
+
+    EXPECT_EQ(oss.str(),
+              "\r\x1b[K\n"
+              "\x1b[1mWhich one?\x1b[0m\n\n"
+              "\x1b[2mDetails\x1b[0m\n\n"
+              "  \x1b[36m(1)\x1b[0m  first (2)\n\n"
+              "  \x1b[36m(q)\x1b[0m  Quit\n\n"
+              "Choice: \x1b[H\x1b[J");
+}
 
 } // namespace tools::dups
