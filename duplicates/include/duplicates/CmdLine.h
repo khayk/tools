@@ -37,6 +37,17 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg);
 bool runMetricsReview(const cxxopts::ParseResult& opts);
 
 /**
+ * @brief Save the configuration as a preset if --save-preset is given
+ *
+ * An existing file is replaced.
+ *
+ * @param opts Parsed and ready to use command line options
+ * @param cfg Populated configuration
+ * @return true if the preset is saved (caller should exit), false otherwise
+ */
+bool runSavePreset(const cxxopts::ParseResult& opts, const Config& cfg);
+
+/**
  * @brief Run the --list-runs and --restore commands if requested
  *
  * Both work on the runs kept in the cache directory and replace the normal

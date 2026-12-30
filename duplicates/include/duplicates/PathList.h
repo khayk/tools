@@ -1,5 +1,6 @@
 #include <unordered_set>
 #include <filesystem>
+#include <functional>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -11,14 +12,17 @@ using PathsSet = std::unordered_set<fs::path>;
 
 class PathsImpl
 {
+public:
+    using ChangeCb = std::function<void(const PathsVec& paths, bool added)>;
+
+private:
     PathsSet paths_;
+    ChangeCb onChange_ = [](const PathsVec&, bool) {};
 
 public:
     PathsImpl() = default;
     PathsImpl(const PathsVec& paths);
     PathsImpl(PathsSet paths) noexcept;
-
-    PathsSet& paths();
 
     const PathsSet& paths() const;
 
@@ -31,34 +35,13 @@ public:
     void add(const fs::path& path);
 
     void add(const PathsVec& paths);
-};
 
-
-class PathsPersister
-{
-    PathsSet& paths_;
-    fs::path filePath_;
-    bool saveWhenDone_ {false};
-
-public:
-    PathsPersister(PathsSet& paths, fs::path filePath, bool saveWhenDone = true);
-    ~PathsPersister();
-
-    PathsPersister(const PathsPersister&) = delete;
-    PathsPersister(PathsPersister&&) = delete;
-    PathsPersister& operator=(const PathsPersister&) = delete;
-    PathsPersister& operator=(PathsPersister&&) = delete;
-
-private:
-    /**
-     * @brief Saves the files inside `filePath_` file
-     */
-    void save() const;
+    void remove(const fs::path& path);
 
     /**
-     * @brief Loads the files from the `filePath_` file
+     * @brief Set the callback which gets the paths added or removed
      */
-    void load();
+    void onChange(ChangeCb cb);
 };
 
 

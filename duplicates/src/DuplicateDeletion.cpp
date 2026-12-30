@@ -225,7 +225,7 @@ Navigation deletePaths(std::string_view listName, Paths& paths, UserIO& io)
         // Range matcher guarantees index is in [1, dirs.size()], so access is safe
         auto index = core::num::s2num<size_t>(io.currentPrompt());
         spdlog::info("Removing item: {}", dirs[index - 1]);
-        paths.paths().erase(dirs[index - 1]);
+        paths.remove(dirs[index - 1]);
         return Navigation::Back;
     });
 

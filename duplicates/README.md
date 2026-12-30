@@ -31,52 +31,46 @@ Files outside the configured size range and files in the trash are skipped.
 
 Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, USB sticks, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. When the Recycle Bin gets full, Windows permanently deletes the oldest files in it, so after a very large cleanup some files may not be restorable. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager. The home trash is always `~/.local/share/Trash`, even if `XDG_DATA_HOME` is set.
 
-## Configuration
+## Presets
 
-Copy `dups.toml` and edit it, or pass everything on the command line. Both can be combined — command-line flags override the config file.
+Everything can be given on the command line. A preset is a TOML file that keeps the
+settings of one task, such as cleaning up photos, so you don't have to repeat them:
+
+```bash
+# Save the settings, nothing is scanned or deleted
+duplicates --scan-dir ~/Photos --scan-dir ~/Backup --delete-path ~/Backup --save-preset photos.toml
+
+# Try it, then do it for real
+duplicates --preset photos.toml --dry-run
+duplicates --preset photos.toml
+
+# Add one more directory to the preset
+duplicates --preset photos.toml --scan-dir ~/Downloads --save-preset photos.toml
+```
+
+The settings of a run are the defaults, then the preset, then the flags. Sizes, threads and
+the progress frequency given by a flag replace the ones of the preset. Directories and
+exclusion patterns are added to them.
+
+What is saved, and when:
+
+- **Flags** are only for the current run, unless `--save-preset` is given.
+- **Rules changed in the menu** (keep, delete and ignore) are saved in the preset right
+  away, even during a dry run. So you can try the rules until they do what you want.
+- **`--dry-run`** is never saved. A command without it deletes files for real.
+- Without a preset, nothing is remembered when the tool exits.
+
+Each setting in the file has a comment that explains it. To see all of them with their
+defaults, run `duplicates --save-preset example.toml`. All settings are optional, so a preset
+written by hand can be as short as this:
 
 ```toml
-# dups.toml
-
-# Directories to scan
-scan_directories = [
-    "/path/to/photos",
-    "/path/to/backup"
-]
-
-# Regex patterns for files/directories to skip
-exclusion_patterns = [
-    "\\.(log|zip|txt)$"
-]
-
-# Prefer keeping files from these paths when resolving duplicates
-dirs_to_keep_from = [
-    "/path/to/photos"
-]
-
-# Automatically delete files in these paths when another copy exists elsewhere
-dirs_to_delete_from = [
-    "/path/to/backup"
-]
-
-# Size limits (bytes)
-min_file_size_bytes = 1             # skip empty files
-max_file_size_bytes = 10737418240   # skip files larger than 10 GB
-
-# Number of threads hashing the files, up to the number of CPUs; 0 uses all
-threads = 0
-
-# Progress update interval (ms); 0 shows every update
-update_freq_ms = 100
-
-# Output files written to the cache directory
-all_files    = "all.txt"        # all scanned paths
-dup_files    = "duplicates.txt" # detected duplicate groups
-ign_files    = "ignored.txt"    # files marked as ignored across runs
-
-# Preview what would be deleted without actually deleting anything
-dry_run = false
+scan_directories = [ '/Users/me/Photos', '/Users/me/Backup' ]
+dirs_to_delete_from = [ '/Users/me/Backup' ]
 ```
+
+The tool doesn't preserve your comments when it saves a change. Use full paths, `~` is not
+supported. A file with an unknown setting is refused.
 
 ## Usage
 
@@ -88,7 +82,8 @@ duplicates [options]
 
 | Flag | Default | Description |
 |---|---|---|
-| `--cfg-file <path>` | `dups.toml` | Config file to load |
+| `--preset <path>` | — | `.toml` file with the settings of a task, see [Presets](#presets) |
+| `--save-preset <path>` | — | Save the settings of this command as a preset and exit. An existing file is replaced |
 | `--scan-dir <path>` | — | Directory to scan (repeatable) |
 | `--exclude <regex>` | — | Exclusion pattern (repeatable) |
 | `--keep-path <path>` | — | Prefer keeping files from this path (repeatable) |
@@ -104,17 +99,18 @@ duplicates [options]
 | `-v, --version` | | Print version, commit and build time |
 | `-h, --help` | | Print usage |
 
-Every scan, keep and delete directory must exist, whether it comes from the command
-line or the config file; otherwise the tool exits with code `1` before scanning.
+Every directory given on the command line must exist, and also the ones to scan in the
+preset; otherwise the tool exits with code `1` before scanning. A missing keep or delete
+directory in the preset is only a warning, it may be on a drive that is not connected.
 
 ### Examples
 
 ```bash
-# Scan two directories using the default config file
+# Scan two directories and ask what to delete
 duplicates --scan-dir ~/Photos --scan-dir ~/Backup
 
-# Dry run with an explicit config
-duplicates --cfg-file my-config.toml --dry-run
+# Dry run with a preset
+duplicates --preset photos.toml --dry-run
 
 # Everything via command line, prefer keeping files from ~/Photos
 duplicates \
@@ -137,7 +133,7 @@ duplicates \
   same extension, and differ only by `(1)`, `copy` or `_copy` at the end of the name.
 - Otherwise, the tool prompts for each group. For example, files with the same name in
   different directories are never resolved by their names.
-- `--dry-run` logs what *would* be deleted without touching anything.
+- `--dry-run` logs what *would* be deleted without deleting anything.
 - At the prompt, type the number of the file to keep or the letter of an action, then
   press Enter. The directory the files have in common is displayed only once, above them.
 
@@ -158,7 +154,7 @@ flowchart TD
     names -- yes --> keepShort["Keep the original,<br/>delete the copies"] --> done
     names -- no --> ask{"Ask the user"}
     ask -- "pick a number" --> keepPick["Keep that file,<br/>delete the rest"] --> done
-    ask -- ignore --> ign["Remember the files as ignored"] --> done
+    ask -- ignore --> ign["Add the files to<br/>the ignore rules"] --> done
     ask -- quit --> stop(["Stop"])
 ```
 
@@ -219,4 +215,3 @@ Written to the platform cache directory (printed with `--verbose`):
 |---|---|
 | `all.txt` | Every file path that was scanned |
 | `duplicates.txt` | Duplicate groups (one group per block) |
-| `ignored.txt` | Paths the user chose to ignore; persisted across runs |

@@ -5,17 +5,12 @@
 #include <core/utils/Log.h>
 #include <core/utils/Trash.h>
 
-#include <toml++/toml.h>
 #include <chrono>
 #include <filesystem>
-#include <regex>
 #include <algorithm>
 #include <format>
 #include <stdexcept>
 #include <thread>
-
-using namespace std::literals;
-using std::chrono::milliseconds;
 
 namespace tools::dups {
 namespace {
@@ -69,6 +64,16 @@ void normalizePaths(std::vector<fs::path>& paths)
     }
 }
 
+// The same item can be both in the preset and on the command line
+template <typename T>
+void addUnique(std::vector<T>& items, T item)
+{
+    if (std::ranges::find(items, item) == items.end())
+    {
+        items.push_back(std::move(item));
+    }
+}
+
 } // namespace
 
 Config::Config(fs::path dataDir, fs::path cacheDir)
@@ -103,7 +108,7 @@ void Config::setScanDirs(std::vector<fs::path> dirs)
 void Config::addScanDir(fs::path dir)
 {
     normalizePath(dir);
-    scanDirs_.push_back(std::move(dir));
+    addUnique(scanDirs_, std::move(dir));
 }
 
 const std::vector<fs::path>& Config::dirsToKeepFrom() const noexcept
@@ -120,7 +125,7 @@ void Config::setDirsToKeepFrom(std::vector<fs::path> dirs)
 void Config::addDirToKeepFrom(fs::path dir)
 {
     normalizePath(dir);
-    dirsToKeepFrom_.push_back(std::move(dir));
+    addUnique(dirsToKeepFrom_, std::move(dir));
 }
 
 const std::vector<fs::path>& Config::dirsToDeleteFrom() const noexcept
@@ -137,27 +142,33 @@ void Config::setDirsToDeleteFrom(std::vector<fs::path> dirs)
 void Config::addDirToDeleteFrom(fs::path dir)
 {
     normalizePath(dir);
-    dirsToDeleteFrom_.push_back(std::move(dir));
+    addUnique(dirsToDeleteFrom_, std::move(dir));
 }
 
-const std::vector<std::regex>& Config::exclusionPatterns() const noexcept
+const std::vector<fs::path>& Config::ignoredFiles() const noexcept
+{
+    return ignoredFiles_;
+}
+
+void Config::setIgnoredFiles(std::vector<fs::path> files)
+{
+    normalizePaths(files);
+    ignoredFiles_ = std::move(files);
+}
+
+const std::vector<std::string>& Config::exclusionPatterns() const noexcept
 {
     return exclusionPatterns_;
 }
 
 void Config::setExclusionPatterns(const std::vector<std::string>& patterns)
 {
-    exclusionPatterns_.clear();
-    for (const auto& pattern : patterns)
-    {
-        addExclusionPattern(pattern);
-    }
+    exclusionPatterns_ = patterns;
 }
 
-void Config::addExclusionPattern(std::string_view pattern)
+void Config::addExclusionPattern(const std::string& pattern)
 {
-    exclusionPatterns_.emplace_back(std::string(pattern),
-                                    std::regex_constants::ECMAScript);
+    addUnique(exclusionPatterns_, pattern);
 }
 
 const fs::path& Config::dataDir() const noexcept
@@ -197,39 +208,16 @@ void Config::setDupFilesPath(fs::path path)
     adjustPath(dataDir(), dupFilesPath_);
 }
 
-const fs::path& Config::ignFilesPath() const noexcept
+const fs::path& Config::presetPath() const noexcept
 {
-    return ignFilesPath_;
+    return presetPath_;
 }
 
-void Config::setIgnFilesPath(fs::path path)
+void Config::setPresetPath(fs::path path)
 {
-    ignFilesPath_ = std::move(path);
-    adjustPath(dataDir(), ignFilesPath_);
+    normalizePath(path);
+    presetPath_ = std::move(path);
 }
-
-const fs::path& Config::keepFilesPath() const noexcept
-{
-    return keepFilesPath_;
-}
-
-void Config::setKeepFilesPath(fs::path path)
-{
-    keepFilesPath_ = std::move(path);
-    adjustPath(dataDir(), keepFilesPath_);
-}
-
-const fs::path& Config::delFilesPath() const noexcept
-{
-    return delFilesPath_;
-}
-
-void Config::setDelFilesPath(fs::path path)
-{
-    delFilesPath_ = std::move(path);
-    adjustPath(dataDir(), delFilesPath_);
-}
-
 
 const fs::path& Config::logDir() const noexcept
 {
@@ -332,9 +320,6 @@ void applyDefaults(Config& cfg)
     cfg.setThreads(0);
     cfg.setUpdateFrequency(std::chrono::milliseconds(100));
     cfg.setAllFilesPath("all.txt");
-    cfg.setIgnFilesPath("ignored.txt");
-    cfg.setKeepFilesPath("keep.txt");
-    cfg.setDelFilesPath("delete.txt");
     cfg.setDupFilesPath("duplicates.txt");
     cfg.setDryRun(false);
 }
@@ -343,145 +328,57 @@ void logConfig(const Config& cfg)
 {
     constexpr std::string_view pattern = "{:<27}: '{}'";
 
+    // A preset hides what the run is going to do, so show it
+    const auto level =
+        cfg.presetPath().empty() ? spdlog::level::trace : spdlog::level::info;
+
     spdlog::trace(pattern, "Log file", cfg.logDir() / cfg.logFilename());
     spdlog::trace(pattern, "All files path", cfg.allFilesPath());
     spdlog::trace(pattern, "Duplicate files path", cfg.dupFilesPath());
-    spdlog::trace(pattern, "Ignored files path", cfg.ignFilesPath());
-    spdlog::trace(pattern, "Delete files path", cfg.delFilesPath());
-    spdlog::trace(pattern, "Keep files path", cfg.keepFilesPath());
-    spdlog::trace(pattern, "Scan directories", concat(cfg.scanDirs(), ", "));
-    spdlog::trace(pattern,
-                  "Directories to keep from",
-                  concat(cfg.dirsToKeepFrom(), ", "));
-    spdlog::trace(pattern,
-                  "Directories to delete from",
-                  concat(cfg.dirsToDeleteFrom(), ", "));
+    spdlog::log(level, pattern, "Preset path", cfg.presetPath());
+    spdlog::log(level, pattern, "Scan directories", concat(cfg.scanDirs(), ", "));
+    spdlog::log(level,
+                pattern,
+                "Exclusion patterns",
+                concat(cfg.exclusionPatterns(), ", "));
+    spdlog::log(level,
+                pattern,
+                "Directories to keep from",
+                concat(cfg.dirsToKeepFrom(), ", "));
+    spdlog::log(level,
+                pattern,
+                "Directories to delete from",
+                concat(cfg.dirsToDeleteFrom(), ", "));
+    spdlog::log(level, pattern, "Ignored files", cfg.ignoredFiles().size());
     spdlog::trace(pattern, "Cache directory", cfg.cacheDir());
     spdlog::trace(pattern, "Runs directory", cfg.runsDir());
     spdlog::trace(pattern, "Min file size bytes", cfg.minFileSizeBytes());
     spdlog::trace(pattern, "Max file size bytes", cfg.maxFileSizeBytes());
     spdlog::trace(pattern, "Threads (0 - all CPUs)", cfg.threads());
     spdlog::trace(pattern, "Dry run", cfg.dryRun());
-    // spdlog::trace(pattern, "Exclusion patterns", concat(cfg.exclusionPatterns, ",
-    // "));
-}
-
-void applyOverrides(const fs::path& cfgFile, Config& cfg)
-{
-    if (cfgFile.empty())
-    {
-        return;
-    }
-
-    if (!fs::exists(cfgFile))
-    {
-        spdlog::warn("Missing config file: {}", cfgFile);
-        return;
-    }
-
-    spdlog::trace("Overriding config from file: {}", cfgFile);
-
-    toml::table config;
-    try
-    {
-        config = toml::parse_file(cfgFile.string());
-    }
-    catch (const toml::parse_error& e)
-    {
-        const auto& pos = e.source().begin;
-        spdlog::error("Invalid TOML in config file '{}': {} (line {}, column {})",
-                      cfgFile,
-                      e.description(),
-                      pos.line,
-                      pos.column);
-        throw std::runtime_error(std::format("Failed to parse config file: {}",
-                                             core::file::path2s(cfgFile)));
-    }
-
-    // Each array key is optional; as_array() returns null when it is absent, so
-    // a key must be guarded before iterating to avoid dereferencing nullptr.
-    if (const auto* arr = config["exclusion_patterns"].as_array())
-    {
-        arr->for_each([&cfg](const auto& value) {
-            if constexpr (toml::is_string<decltype(value)>)
-            {
-                cfg.addExclusionPattern(std::string(value.value_or(""sv)));
-            }
-        });
-    }
-
-    if (const auto* arr = config["scan_directories"].as_array())
-    {
-        arr->for_each([&cfg](const auto& value) {
-            if constexpr (toml::is_string<decltype(value)>)
-            {
-                cfg.addScanDir(value.value_or(""sv));
-            }
-        });
-    }
-
-    if (const auto* arr = config["dirs_to_keep_from"].as_array())
-    {
-        arr->for_each([&cfg](const auto& value) {
-            if constexpr (toml::is_string<decltype(value)>)
-            {
-                cfg.addDirToKeepFrom(value.value_or(""sv));
-            }
-        });
-    }
-
-    if (const auto* arr = config["dirs_to_delete_from"].as_array())
-    {
-        arr->for_each([&cfg](const auto& value) {
-            if constexpr (toml::is_string<decltype(value)>)
-            {
-                cfg.addDirToDeleteFrom(value.value_or(""sv));
-            }
-        });
-    }
-
-    cfg.setMinFileSizeBytes(
-        config["min_file_size_bytes"].value_or(cfg.minFileSizeBytes()));
-    cfg.setMaxFileSizeBytes(
-        config["max_file_size_bytes"].value_or(cfg.maxFileSizeBytes()));
-    cfg.setThreads(config["threads"].value_or(cfg.threads()));
-    cfg.setUpdateFrequency(milliseconds(
-        config["update_freq_ms"].value_or(cfg.updateFrequency().count())));
-
-    if (config.contains("all_files"))
-    {
-        cfg.setAllFilesPath(config["all_files"].value_or(""));
-    }
-
-    if (config.contains("dup_files"))
-    {
-        cfg.setDupFilesPath(config["dup_files"].value_or(""));
-    }
-
-    if (config.contains("ign_files"))
-    {
-        cfg.setIgnFilesPath(config["ign_files"].value_or(""));
-    }
-
-    cfg.setDryRun(config["dry_run"].value_or(cfg.dryRun()));
 }
 
 void validateDirs(const Config& cfg)
 {
-    const auto check = [](std::string_view kind, const std::vector<fs::path>& dirs) {
+    for (const auto& dir : cfg.scanDirs())
+    {
+        if (!fs::is_directory(dir))
+        {
+            throw std::runtime_error(
+                std::format("The scan directory does not exist: '{}'", dir));
+        }
+    }
+
+    for (const auto& dirs : {cfg.dirsToKeepFrom(), cfg.dirsToDeleteFrom()})
+    {
         for (const auto& dir : dirs)
         {
             if (!fs::is_directory(dir))
             {
-                throw std::runtime_error(
-                    std::format("The {} directory does not exist: '{}'", kind, dir));
+                spdlog::warn("The keep or delete directory does not exist: '{}'", dir);
             }
         }
-    };
-
-    check("scan", cfg.scanDirs());
-    check("keep", cfg.dirsToKeepFrom());
-    check("delete", cfg.dirsToDeleteFrom());
+    }
 }
 
 } // namespace tools::dups

@@ -1,12 +1,7 @@
 #include <duplicates/PathList.h>
-#include <core/utils/File.h>
-#include <core/utils/FmtExt.h>
 
-#include <spdlog/spdlog.h>
-
+#include <algorithm>
 #include <iterator>
-#include <fstream>
-#include <stdexcept>
 
 namespace tools::dups {
 
@@ -35,11 +30,6 @@ size_t PathsImpl::size() const noexcept
     return paths_.size();
 }
 
-PathsSet& PathsImpl::paths()
-{
-    return paths_;
-}
-
 const PathsSet& PathsImpl::paths() const
 {
     return paths_;
@@ -47,71 +37,24 @@ const PathsSet& PathsImpl::paths() const
 
 void PathsImpl::add(const fs::path& path)
 {
-    paths_.insert(path);
+    add(PathsVec {path});
 }
 
 void PathsImpl::add(const PathsVec& paths)
 {
     std::ranges::copy(paths, std::inserter(paths_, paths_.end()));
+    onChange_(paths, true);
 }
 
-// ----------------------------------------------------------------------------
-//
-// ----------------------------------------------------------------------------
-
-PathsPersister::PathsPersister(PathsSet& paths, fs::path filePath, bool saveWhenDone)
-    : paths_(paths)
-    , filePath_(std::move(filePath))
-    , saveWhenDone_(saveWhenDone)
+void PathsImpl::remove(const fs::path& path)
 {
-    if (fs::exists(filePath_))
-    {
-        load();
-    }
+    paths_.erase(path);
+    onChange_({path}, false);
 }
 
-PathsPersister::~PathsPersister()
+void PathsImpl::onChange(ChangeCb cb)
 {
-    try
-    {
-        if (saveWhenDone_ && !filePath_.empty())
-        {
-            save();
-        }
-    }
-    catch (const std::exception& ex)
-    {
-        spdlog::error("Failed to save files to: {}, exception: {}",
-                      filePath_,
-                      ex.what());
-    }
-}
-
-void PathsPersister::load()
-{
-    spdlog::trace("Loading files from: {}", filePath_);
-    core::file::readLines(filePath_, [&](const std::string& line) {
-        if (!line.empty())
-        {
-            paths_.emplace(line);
-        }
-        return true;
-    });
-}
-
-void PathsPersister::save() const
-{
-    std::ofstream out(filePath_, std::ios::out | std::ios::binary);
-
-    if (!out)
-    {
-        throw std::runtime_error(std::format("Unable to open file: '{}'", filePath_));
-    }
-
-    for (const auto& file : paths_)
-    {
-        out << core::file::path2s(file) << '\n';
-    }
+    onChange_ = std::move(cb);
 }
 
 } // namespace tools::dups

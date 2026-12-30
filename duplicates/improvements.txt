@@ -47,7 +47,10 @@
 18. [x] Think how to make progress more beautiful
 19. [x] Duplicate detection logic made decision to delete an one of the duplicates arbitrarily. I want the process to be fully predictable, if in doubt, ask.
 20. [x] Make menu more modern and pleasant. I really like how Powerlevel10k menu is working
-21. [ ] ignored.txt, keep.txt, delete.txt files are persistent between sessions and different folders and might results to surprising/unexpected results
+21. [x] ignored.txt, keep.txt, delete.txt files are persistent between sessions and different folders and might results to surprising/unexpected results
+    - They are replaced by `--preset`, a file chosen by the user. Without it nothing is remembered
+    - The preset has all settings of a task, so it also replaces dups.toml and `--cfg-file`. `--save-preset` creates it
 22. [ ] after deleting duplicate files, if it turned out that the folder became empty, delete that folder and go up till the root directory, as long as there are no file. In order to activate this type of deletion, introduce an command line options.
 23. [x] `--min-size` is 1024 bytes by default according to the help and the README, but it is 1 byte in reality (`applyDefaults` in `Config.cpp`), so tiny files are also deleted. Choose one
     - 1 is chosen, a test ensures that the help shows the default in effect
+24. [ ] README says that all.txt and duplicates.txt are in the cache directory, but they are in the config directory (`dataDir_` in `Config.cpp`), on macOS it is `~/Library/Preferences/duplicates`. The logs and the runs are there too. Decide where each of them belongs

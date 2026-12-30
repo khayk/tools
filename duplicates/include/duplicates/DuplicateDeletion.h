@@ -38,7 +38,7 @@ void deleteFiles(const IDeletionStrategy& strategy, PathsVec& files);
 
 /**
  * @brief Mutable path lists that evolve during the interactive deletion session.
- *        Kept separate so PathsPersister can attach to a single, clearly-bounded
+ *        Kept separate so watchChanges can attach to a single, clearly-bounded
  *        object rather than to individual PathsSet references scattered inside
  *        DeletionContext.
  */

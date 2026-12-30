@@ -6,6 +6,7 @@
 #include <duplicates/Node.h>
 #include <duplicates/CmdLine.h>
 #include <duplicates/Menu.h>
+#include <duplicates/Preset.h>
 
 #include <BuildInfo.h>
 
@@ -129,9 +130,21 @@ int main(int argc, const char* argv[])
             return *exitCode;
         }
 
-        // Also catches a flag swallowed as a value, e.g. '--scan-dir --dry-run',
-        // which would otherwise start a real run.
         validateDirs(cfg);
+
+        if (runSavePreset(result, cfg))
+        {
+            return 0;
+        }
+
+        DeletionState state {.ignored = cfg.ignoredFiles(),
+                             .keepFrom = cfg.dirsToKeepFrom(),
+                             .deleteFrom = cfg.dirsToDeleteFrom()};
+        if (!cfg.presetPath().empty())
+        {
+            // Even during a dry run, so the rules can be tried before the real one
+            watchChanges(cfg.presetPath(), state);
+        }
 
         DuplicateDetector detector;
 
@@ -143,22 +156,6 @@ int main(int argc, const char* argv[])
 
         // start deletion of the duplicates
         auto strategy = createDeletionStrategy(cfg);
-
-        // A dry run must leave no trace: lists are loaded so the session behaves
-        // like a real one, but changes made during it are not written back.
-        const bool persist = !cfg.dryRun();
-
-        DeletionState state;
-        PathsPersister persisIgn(state.ignored.paths(), cfg.ignFilesPath(), persist);
-        PathsPersister persisKeep(state.keepFrom.paths(),
-                                  cfg.keepFilesPath(),
-                                  persist);
-        PathsPersister persisDel(state.deleteFrom.paths(),
-                                 cfg.delFilesPath(),
-                                 persist);
-
-        state.keepFrom.add(cfg.dirsToKeepFrom());
-        state.deleteFrom.add(cfg.dirsToDeleteFrom());
 
         StreamIO io(std::cout, std::cin, !redirected);
         DeletionContext ctx {*strategy, progress, io, state};

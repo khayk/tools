@@ -10,6 +10,7 @@ set(TEST_SRCS
     JournalTest.cpp
     MenuTest.cpp
     NodeTest.cpp
+    PresetTest.cpp
     RestoreTest.cpp
     StagePrinterTest.cpp
     UtilsTest.cpp

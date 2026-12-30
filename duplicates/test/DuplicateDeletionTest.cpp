@@ -5,6 +5,7 @@
 #include <duplicates/DeletionStrategy.h>
 #include <duplicates/Progress.h>
 #include <duplicates/Menu.h>
+#include <duplicates/Preset.h>
 #include <core/utils/File.h>
 #include <core/utils/Log.h>
 #include <core/utils/LogCapture.h>
@@ -71,51 +72,6 @@ protected:
     DeletionState state;
     DeletionContext ctx {strategy, progress, sio, state};
 };
-
-TEST_F(DuplicateDeletionTest, IgnoreFilesModule)
-{
-    MuteLogger mute;
-    file::TempDir tmp("ignored");
-    const auto filePath(tmp.path() / "ignored.txt");
-
-    {
-        // Tests that a file with 0 size is created if input list is empty
-        IgnoredPaths ignoredPaths;
-        PathsPersister persister(ignoredPaths.paths(), filePath, true);
-
-        EXPECT_EQ(0, ignoredPaths.paths().size());
-    }
-    EXPECT_TRUE(fs::exists(filePath));
-    EXPECT_EQ(fs::file_size(filePath), 0);
-
-    {
-        IgnoredPaths ignoredPaths;
-        PathsPersister persister(ignoredPaths.paths(), filePath, true);
-
-        EXPECT_EQ(0, ignoredPaths.paths().size());
-        ignoredPaths.add("file.dat");
-        EXPECT_EQ(1, ignoredPaths.paths().size());
-    }
-
-    {
-        // Should load previously saved file
-        IgnoredPaths ignoredPaths;
-        PathsPersister persister(ignoredPaths.paths(), filePath, true);
-
-        EXPECT_EQ(1, ignoredPaths.paths().size());
-        EXPECT_EQ("file.dat", *ignoredPaths.paths().begin());
-    }
-
-    {
-        // Provide invalid file path
-        IgnoredPaths ignoredPaths;
-        PathsPersister persister(ignoredPaths.paths(),
-                                 tmp.path() / "file_.txt/",
-                                 true);
-
-        ignoredPaths.add("file.dat");
-    }
-}
 
 TEST_F(DuplicateDeletionTest, DeleteFiles)
 {
@@ -597,6 +553,33 @@ TEST_F(DuplicateDeletionTest, EditKeepFromList_AddPath)
     deleteInteractively(files, ctx);
 
     EXPECT_FALSE(ctx.keepFromPaths().empty());
+}
+
+TEST_F(DuplicateDeletionTest, MenuUpdatesThePreset)
+{
+    MuteLogger mute;
+    file::TempDir tmp("preset");
+    const auto preset = tmp.path() / "photos.toml";
+    Config cfg(tmp.path() / "data", tmp.path() / "cache");
+    savePreset(preset, cfg);
+    EXPECT_CALL(strategy, remove(testing::_)).Times(0);
+
+    watchChanges(preset, state);
+    PathsVec first {"/a/file1.txt", "/b/file2.txt"};
+    PathsVec second {"/c/file3.txt", "/d/file4.txt"};
+
+    in.str("k\na\n1\nb\n"   // open the keep list, add /a, go back to the list
+           "d\n1\nb\n"      // delete /a from it, go back to the group
+           "i\n"            // ignore the first group
+           "k\na\n1\nq\n"); // second group: open the keep list, add /c, quit
+    EXPECT_EQ(deleteInteractively(first, ctx), Flow::Done);
+    EXPECT_EQ(deleteInteractively(second, ctx), Flow::Quit);
+
+    loadPreset(preset, cfg);
+    EXPECT_THAT(cfg.dirsToKeepFrom(),
+                testing::ElementsAre(fs::absolute("/c").lexically_normal()));
+    EXPECT_EQ(cfg.ignoredFiles().size(), 2U);
+    EXPECT_TRUE(cfg.dirsToDeleteFrom().empty());
 }
 
 TEST_F(DuplicateDeletionTest, EditKeepFromList_DeletePath)

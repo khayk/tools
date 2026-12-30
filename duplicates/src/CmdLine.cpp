@@ -1,5 +1,6 @@
 #include <duplicates/CmdLine.h>
 #include <duplicates/DuplicateDetector.h>
+#include <duplicates/Preset.h>
 #include <duplicates/Restore.h>
 #include <core/utils/StopWatch.h>
 #include <core/utils/File.h>
@@ -9,6 +10,7 @@
 #include <core/utils/FmtExt.h>
 
 #include <format>
+#include <stdexcept>
 
 namespace tools::dups {
 namespace {
@@ -145,14 +147,54 @@ void printReport(const RunInfo& run,
     }
 }
 
+// If a value is missing, the next flag is taken instead. So '--exclude --dry-run'
+// would start a real run
+void rejectFlagsAsValues(const cxxopts::ParseResult& opts)
+{
+    for (const auto& arg : opts.arguments())
+    {
+        if (arg.value().starts_with("--"))
+        {
+            throw std::invalid_argument(std::format("--{} needs a value, given: '{}'",
+                                                    arg.key(),
+                                                    arg.value()));
+        }
+    }
+}
+
+void addDirs(const cxxopts::ParseResult& opts,
+             const std::string& flag,
+             Config& cfg,
+             void (Config::*add)(fs::path))
+{
+    if (!opts.contains(flag))
+    {
+        return;
+    }
+
+    for (const auto& dir : opts[flag].as<std::vector<std::string>>())
+    {
+        if (!fs::is_directory(dir))
+        {
+            throw std::runtime_error(
+                std::format("The directory of --{} does not exist: '{}'", flag, dir));
+        }
+        (cfg.*add)(dir);
+    }
+}
+
 } // namespace
 
 void defineOptions(cxxopts::Options& opts)
 {
     // clang-format off
     opts.add_options()
-        ("cfg-file", "Configuration as a file",
-            cxxopts::value<std::string>()->default_value("dups.toml"))
+        ("preset", "TOML file with the settings of a task. The flags are added to them for "
+            "this run, the rules changed in the menu are saved in it",
+            cxxopts::value<std::string>())
+
+        ("save-preset", "Save the settings of this command as a preset and exit",
+            cxxopts::value<std::string>())
 
         ("scan-dir", "Directory to scan (repeatable)",
             cxxopts::value<std::vector<std::string>>())
@@ -183,9 +225,6 @@ void defineOptions(cxxopts::Options& opts)
 
         ("dup-files", "File to dump duplicate files",
             cxxopts::value<std::string>()->default_value("duplicates.txt"))
-
-        ("ign-files", "File to store ignored files",
-            cxxopts::value<std::string>()->default_value("ignored.txt"))
 
         ("dry-run", "Emulate deletion (or restore) instead of performing it",
             cxxopts::value<bool>())
@@ -219,6 +258,20 @@ bool runMetricsReview(const cxxopts::ParseResult& opts)
     const fs::path file = opts["metrics-file"].as<std::string>();
     spdlog::info("Measuring resource usage: '{}'", file);
     metricsReview(file);
+    return true;
+}
+
+
+bool runSavePreset(const cxxopts::ParseResult& opts, const Config& cfg)
+{
+    if (!opts.contains("save-preset"))
+    {
+        return false;
+    }
+
+    const fs::path file = opts["save-preset"].as<std::string>();
+    savePreset(file, cfg);
+    spdlog::info("Saved the preset: '{}'", file);
     return true;
 }
 
@@ -265,17 +318,13 @@ std::optional<int> runRestoreCommands(const cxxopts::ParseResult& opts,
 
 void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
 {
+    rejectFlagsAsValues(opts);
     applyDefaults(cfg);
 
-    fs::path cfgFile;
-    if (opts.contains("cfg-file"))
+    if (opts.contains("preset"))
     {
-        cfgFile = opts["cfg-file"].as<std::string>();
-    }
-
-    if (!cfgFile.empty())
-    {
-        applyOverrides(cfgFile, cfg);
+        cfg.setPresetPath(opts["preset"].as<std::string>());
+        loadPreset(cfg.presetPath(), cfg);
     }
 
     if (opts.contains("dry-run"))
@@ -283,36 +332,15 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
         cfg.setDryRun(opts["dry-run"].as<bool>());
     }
 
-    if (opts.contains("scan-dir"))
-    {
-        for (const auto& scanDir : opts["scan-dir"].as<std::vector<std::string>>())
-        {
-            cfg.addScanDir(scanDir);
-        }
-    }
+    addDirs(opts, "scan-dir", cfg, &Config::addScanDir);
+    addDirs(opts, "keep-path", cfg, &Config::addDirToKeepFrom);
+    addDirs(opts, "delete-path", cfg, &Config::addDirToDeleteFrom);
 
     if (opts.contains("exclude"))
     {
         for (const auto& excludeDir : opts["exclude"].as<std::vector<std::string>>())
         {
             cfg.addExclusionPattern(excludeDir);
-        }
-    }
-
-    if (opts.contains("keep-path"))
-    {
-        for (const auto& keepPath : opts["keep-path"].as<std::vector<std::string>>())
-        {
-            cfg.addDirToKeepFrom(keepPath);
-        }
-    }
-
-    if (opts.contains("delete-path"))
-    {
-        for (const auto& deletePath :
-             opts["delete-path"].as<std::vector<std::string>>())
-        {
-            cfg.addDirToDeleteFrom(deletePath);
         }
     }
 
@@ -345,11 +373,6 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
     if (opts.contains("dup-files"))
     {
         cfg.setDupFilesPath(opts["dup-files"].as<std::string>());
-    }
-
-    if (opts.contains("ign-files"))
-    {
-        cfg.setIgnFilesPath(opts["ign-files"].as<std::string>());
     }
 }
 

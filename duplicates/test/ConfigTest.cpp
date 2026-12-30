@@ -189,7 +189,7 @@ TEST(ConfigTest, ApplyDefaultsSetsExpectedValues)
     EXPECT_EQ(cfg.updateFrequency(), std::chrono::milliseconds(100));
     EXPECT_FALSE(cfg.allFilesPath().empty());
     EXPECT_FALSE(cfg.dupFilesPath().empty());
-    EXPECT_FALSE(cfg.ignFilesPath().empty());
+    EXPECT_TRUE(cfg.presetPath().empty());
     EXPECT_FALSE(cfg.dryRun());
 }
 
@@ -203,18 +203,30 @@ TEST(ConfigTest, SetDirsToDeleteFromReplacesExisting)
     EXPECT_EQ(cfg.dirsToDeleteFrom().size(), 2U);
 }
 
-TEST(ConfigTest, KeepFilesPath)
+TEST(ConfigTest, PresetPath)
 {
     Config cfg("/data", "/cache");
-    cfg.setKeepFilesPath("keep.txt");
-    EXPECT_EQ(cfg.keepFilesPath(), cfg.dataDir() / "keep.txt");
+    EXPECT_TRUE(cfg.presetPath().empty());
+
+    cfg.setPresetPath("presets/photos.toml");
+    EXPECT_EQ(cfg.presetPath(), NORM_PATH / "presets/photos.toml");
 }
 
-TEST(ConfigTest, DelFilesPath)
+TEST(ConfigTest, AddedTwiceIsKeptOnce)
 {
     Config cfg("/data", "/cache");
-    cfg.setDelFilesPath("delete.txt");
-    EXPECT_EQ(cfg.delFilesPath(), cfg.dataDir() / "delete.txt");
+    for (int i = 0; i < 2; ++i)
+    {
+        cfg.addScanDir("/a");
+        cfg.addDirToKeepFrom("/b/../b");
+        cfg.addDirToDeleteFrom("/c");
+        cfg.addExclusionPattern("\\.log$");
+    }
+
+    EXPECT_EQ(cfg.scanDirs().size(), 1U);
+    EXPECT_EQ(cfg.dirsToKeepFrom().size(), 1U);
+    EXPECT_EQ(cfg.dirsToDeleteFrom().size(), 1U);
+    EXPECT_EQ(cfg.exclusionPatterns().size(), 1U);
 }
 
 TEST(ConfigTest, SetLogDir)
@@ -231,126 +243,6 @@ TEST(ConfigTest, LogFilenameSetAndGet)
     EXPECT_EQ(cfg.logFilename(), fs::path("app.log"));
 }
 
-// ─── applyOverrides ───────────────────────────────────────────────────────────
-
-TEST(ConfigTest, ApplyOverridesIgnoresMissingFile)
-{
-    Config cfg("/data", "/cache");
-    core::utl::LogCaptureSt capture;
-
-    applyDefaults(cfg);
-    EXPECT_NO_THROW(applyOverrides("/non/existent/file.toml", cfg));
-    EXPECT_TRUE(capture.contains("Missing config file: /non/existent/file.toml"));
-}
-
-TEST(ConfigTest, ApplyOverridesIgnoresEmptyPath)
-{
-    Config cfg("/data", "/cache");
-    applyDefaults(cfg);
-    EXPECT_NO_THROW(applyOverrides("", cfg));
-}
-
-TEST(ConfigTest, ApplyOverridesReadsTomlValues)
-{
-    core::file::TempDir tmp("cfg-test");
-    const auto cfgFile = tmp.path() / "test.toml";
-    core::file::write(cfgFile,
-                      "min_file_size_bytes = 2048\n"
-                      "max_file_size_bytes = 999999\n"
-                      "threads = 1\n"
-                      "dry_run = false\n"
-                      "scan_directories = [\"/tmp/scans\"]\n"
-                      "exclusion_patterns = [\"pattern\"]\n"
-                      "dirs_to_keep_from = []\n"
-                      "dirs_to_delete_from = []\n");
-
-    Config cfg("/data", "/cache");
-    core::utl::LogCaptureSt capture;
-
-    applyDefaults(cfg);
-    applyOverrides(cfgFile, cfg);
-
-    EXPECT_TRUE(capture.contains("Overriding config from file:"));
-
-    EXPECT_EQ(cfg.minFileSizeBytes(), 2048U);
-    EXPECT_EQ(cfg.maxFileSizeBytes(), 999'999U);
-    EXPECT_EQ(cfg.threads(), 1U);
-    EXPECT_FALSE(cfg.dryRun());
-    EXPECT_EQ(cfg.scanDirs().size(), 1U);
-    EXPECT_EQ(cfg.exclusionPatterns().size(), 1U);
-}
-
-TEST(ConfigTest, ApplyOverridesReadsDirAndFilePaths)
-{
-    core::file::TempDir tmp("cfg-paths-test");
-    const auto cfgFile = tmp.path() / "paths.toml";
-    core::file::write(cfgFile,
-                      "dirs_to_keep_from   = [\"keep/a\"]\n"
-                      "dirs_to_delete_from = [\"delete/b\"]\n"
-                      "all_files = \"custom_all.txt\"\n"
-                      "dup_files = \"custom_dup.txt\"\n"
-                      "ign_files = \"custom_ign.txt\"\n"
-                      "scan_directories = []\n"
-                      "exclusion_patterns = []\n");
-
-    Config cfg("/data", "/cache");
-    core::utl::LogCaptureSt capture;
-
-    applyDefaults(cfg);
-    applyOverrides(cfgFile, cfg);
-
-    EXPECT_TRUE(capture.contains("Overriding config from file:"));
-
-    ASSERT_EQ(cfg.dirsToKeepFrom().size(), 1U);
-    EXPECT_EQ(cfg.dirsToKeepFrom().front(), NORM_PATH / "keep/a");
-
-    ASSERT_EQ(cfg.dirsToDeleteFrom().size(), 1U);
-    EXPECT_EQ(cfg.dirsToDeleteFrom().front(), NORM_PATH / "delete/b");
-
-    EXPECT_EQ(cfg.allFilesPath(), cfg.dataDir() / "custom_all.txt");
-    EXPECT_EQ(cfg.dupFilesPath(), cfg.dataDir() / "custom_dup.txt");
-    EXPECT_EQ(cfg.ignFilesPath(), cfg.dataDir() / "custom_ign.txt");
-}
-
-TEST(ConfigTest, ApplyOverridesHandlesMinimalFileWithoutArrays)
-{
-    // A hand-written minimal config that omits every array key. Each
-    // config[...].as_array() returns null for these, so dereferencing it
-    // unconditionally would crash. The override must simply leave the
-    // corresponding collections untouched.
-    core::file::TempDir tmp("cfg-minimal-test");
-    const auto cfgFile = tmp.path() / "minimal.toml";
-    core::file::write(cfgFile, "min_file_size_bytes = 4096\n");
-
-    Config cfg("/data", "/cache");
-    core::utl::LogCaptureSt capture;
-
-    applyDefaults(cfg);
-    EXPECT_NO_THROW(applyOverrides(cfgFile, cfg));
-
-    EXPECT_EQ(cfg.minFileSizeBytes(), 4096U);
-    EXPECT_TRUE(cfg.scanDirs().empty());
-    EXPECT_TRUE(cfg.dirsToKeepFrom().empty());
-    EXPECT_TRUE(cfg.dirsToDeleteFrom().empty());
-    EXPECT_TRUE(cfg.exclusionPatterns().empty());
-}
-
-TEST(ConfigTest, ApplyOverridesReportsMalformedToml)
-{
-    // A syntactically broken line (missing '='). The override must fail loudly
-    // with an actionable message rather than aborting with a terse parser error.
-    core::file::TempDir tmp("cfg-bad-test");
-    const auto cfgFile = tmp.path() / "bad.toml";
-    core::file::write(cfgFile, "min_file_size_bytes 1024\n");
-
-    Config cfg("/data", "/cache");
-    core::utl::LogCaptureSt capture;
-
-    applyDefaults(cfg);
-    EXPECT_THROW(applyOverrides(cfgFile, cfg), std::exception);
-    EXPECT_TRUE(capture.contains("Invalid TOML in config file"));
-}
-
 // ─── validateDirs ────────────────────────────────────────────────────────────
 
 TEST(ConfigTest, ValidateDirsAcceptsExistingDirs)
@@ -365,7 +257,7 @@ TEST(ConfigTest, ValidateDirsAcceptsExistingDirs)
     EXPECT_NO_THROW(validateDirs(cfg));
 }
 
-TEST(ConfigTest, ValidateDirsRejectsMissingDirs)
+TEST(ConfigTest, ValidateDirsRejectsMissingScanDirs)
 {
     core::file::TempDir tmp("cfg-dirs-test");
     const auto missing = tmp.path() / "missing";
@@ -378,14 +270,19 @@ TEST(ConfigTest, ValidateDirsRejectsMissingDirs)
 
     scan.setScanDirs({file});
     EXPECT_THROW(validateDirs(scan), std::runtime_error);
+}
 
-    Config keep("/data", "/cache");
-    keep.addDirToKeepFrom(missing);
-    EXPECT_THROW(validateDirs(keep), std::runtime_error);
+TEST(ConfigTest, ValidateDirsWarnsAboutMissingRules)
+{
+    core::file::TempDir tmp("cfg-dirs-test");
+    Config cfg("/data", "/cache");
+    cfg.addDirToKeepFrom(tmp.path() / "unplugged");
+    cfg.addDirToDeleteFrom(tmp.path() / "removed");
 
-    Config del("/data", "/cache");
-    del.addDirToDeleteFrom(missing);
-    EXPECT_THROW(validateDirs(del), std::runtime_error);
+    core::utl::LogCaptureSt capture;
+    EXPECT_NO_THROW(validateDirs(cfg));
+    EXPECT_TRUE(capture.contains("unplugged", spdlog::level::warn));
+    EXPECT_TRUE(capture.contains("removed", spdlog::level::warn));
 }
 
 // ─── logConfig ───────────────────────────────────────────────────────────────
@@ -410,6 +307,12 @@ TEST(ConfigTest, LogConfigEmitsExpectedFields)
     EXPECT_TRUE(capture.contains("Scan directories"));
     EXPECT_TRUE(capture.contains("dir1"));
     EXPECT_TRUE(capture.contains("dir2"));
+
+    // A preset hides these from the command, so they are always shown
+    EXPECT_FALSE(capture.contains("Scan directories", spdlog::level::info));
+    cfg.setPresetPath("photos.toml");
+    logConfig(cfg);
+    EXPECT_TRUE(capture.contains("Scan directories", spdlog::level::info));
 }
 
 } // namespace tools::dups

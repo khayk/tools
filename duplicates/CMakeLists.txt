@@ -14,6 +14,7 @@ set(LIB_SRCS
     src/Menu.cpp
     src/Node.cpp
     src/PathList.cpp
+    src/Preset.cpp
     src/Restore.cpp
     src/StagePrinter.cpp
     src/Utils.cpp

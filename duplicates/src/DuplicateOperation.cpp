@@ -8,6 +8,8 @@
 #include <fstream>
 #include <algorithm>
 #include <format>
+#include <regex>
+#include <vector>
 
 namespace tools::dups {
 
@@ -18,6 +20,8 @@ void scanDirectories(const Config& cfg,
 {
     StopWatch sw;
     StageInfo info {.stage = Stage::Scan};
+    const auto& patterns = cfg.exclusionPatterns();
+    const std::vector<std::regex> exclusions(patterns.begin(), patterns.end());
 
     for (const auto& scanDir : cfg.scanDirs())
     {
@@ -26,7 +30,7 @@ void scanDirectories(const Config& cfg,
 
         core::file::enumPathsRecursive(
             srcDir,
-            cfg.exclusionPatterns(),
+            exclusions,
             [&info, &sw, &detector, &progress](const auto& p,
                                                const std::error_code& ec) {
                 if (ec)

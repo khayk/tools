@@ -3,6 +3,7 @@
 #include <duplicates/CmdLine.h>
 #include <duplicates/Config.h>
 #include <duplicates/DeletionStrategy.h>
+#include <duplicates/Preset.h>
 #include <duplicates/Restore.h>
 
 #include <core/utils/File.h>
@@ -24,12 +25,18 @@ cxxopts::ParseResult parse(std::vector<const char*> args)
     return opts.parse(static_cast<int>(args.size()), args.data());
 }
 
-// Suppress the "missing config file" spdlog warning that populateConfig
-// emits when the default dups.toml doesn't exist.
 struct SilentConfig : testing::Test
 {
     core::utl::MuteLogger mute;
+    core::file::TempDir tmp {"dups"};
     Config cfg {"/data", "/cache"};
+
+    std::string makeDir(std::string_view name) const
+    {
+        const auto dir = tmp.path() / name;
+        fs::create_directories(dir);
+        return dir.string();
+    }
 };
 
 } // namespace
@@ -62,19 +69,42 @@ TEST_F(SilentConfig, PopulateConfigAppliesDefaultSizes)
 
 TEST_F(SilentConfig, ScanDirOption)
 {
+    const auto a = makeDir("a");
+    const auto b = makeDir("b");
     auto result =
-        parse({"duplicates", "--scan-dir", "/tmp/a", "--scan-dir", "/tmp/b"});
+        parse({"duplicates", "--scan-dir", a.c_str(), "--scan-dir", b.c_str()});
     populateConfig(result, cfg);
     EXPECT_EQ(cfg.scanDirs().size(), 2U);
 }
 
-TEST_F(SilentConfig, ScanDirSwallowingDryRunIsRejected)
+TEST_F(SilentConfig, FlagIsNotTakenAsValue)
 {
-    // cxxopts takes "--dry-run" as the directory, leaving dry run off.
-    auto result = parse({"duplicates", "--scan-dir", "--dry-run"});
-    populateConfig(result, cfg);
-    EXPECT_FALSE(cfg.dryRun());
-    EXPECT_THROW(validateDirs(cfg), std::runtime_error);
+    // cxxopts takes "--dry-run" as the value, leaving dry run off.
+    for (const auto* flag : {"--scan-dir",
+                             "--keep-path",
+                             "--delete-path",
+                             "--exclude",
+                             "--all-files",
+                             "--dup-files",
+                             "--preset",
+                             "--save-preset",
+                             "--restore"})
+    {
+        SCOPED_TRACE(flag);
+        auto result = parse({"duplicates", flag, "--dry-run"});
+        EXPECT_THROW(populateConfig(result, cfg), std::invalid_argument);
+    }
+}
+
+TEST_F(SilentConfig, MissingDirIsRejected)
+{
+    const auto missing = (tmp.path() / "missing").string();
+    for (const auto* flag : {"--scan-dir", "--keep-path", "--delete-path"})
+    {
+        SCOPED_TRACE(flag);
+        auto result = parse({"duplicates", flag, missing.c_str()});
+        EXPECT_THROW(populateConfig(result, cfg), std::runtime_error);
+    }
 }
 
 TEST_F(SilentConfig, DryRunOption)
@@ -132,26 +162,90 @@ TEST_F(SilentConfig, ExcludeOption)
 
 TEST_F(SilentConfig, KeepAndDeletePathOptions)
 {
+    const auto a = makeDir("a");
+    const auto b = makeDir("b");
     auto result =
-        parse({"duplicates", "--keep-path", "/keep/a", "--delete-path", "/del/b"});
+        parse({"duplicates", "--keep-path", a.c_str(), "--delete-path", b.c_str()});
     populateConfig(result, cfg);
     EXPECT_EQ(cfg.dirsToKeepFrom().size(), 1U);
     EXPECT_EQ(cfg.dirsToDeleteFrom().size(), 1U);
 }
 
-TEST_F(SilentConfig, CfgFileTomlOption)
+TEST_F(SilentConfig, FlagsAreAppliedOnTopOfThePreset)
 {
-    // Explicitly passing --cfg-file with .toml triggers applyOverrides
-    // (file absent → warning is muted by fixture)
-    auto result = parse({"duplicates", "--cfg-file", "custom.toml"});
-    EXPECT_NO_THROW(populateConfig(result, cfg));
+    const auto a = makeDir("a");
+    const auto b = makeDir("b");
+    const auto file = (tmp.path() / "photos.toml").string();
+    cfg.addScanDir(a);
+    cfg.addExclusionPattern("one");
+    cfg.setMinFileSizeBytes(10);
+    cfg.setMaxFileSizeBytes(20);
+    savePreset(file, cfg);
+
+    Config merged("/data", "/cache");
+    populateConfig(parse({"duplicates",
+                          "--preset",
+                          file.c_str(),
+                          "--scan-dir",
+                          b.c_str(),
+                          "--exclude",
+                          "two",
+                          "--min-size",
+                          "15"}),
+                   merged);
+
+    EXPECT_EQ(merged.presetPath(), fs::path(file));
+    EXPECT_EQ(merged.scanDirs(), (std::vector<fs::path> {a, b}));
+    EXPECT_EQ(merged.exclusionPatterns(), (std::vector<std::string> {"one", "two"}));
+    EXPECT_EQ(merged.minFileSizeBytes(), 15U);
+    EXPECT_EQ(merged.maxFileSizeBytes(), 20U);
+}
+
+TEST_F(SilentConfig, MissingPresetIsRejected)
+{
+    const auto file = (tmp.path() / "typo.toml").string();
+    auto result = parse({"duplicates", "--preset", file.c_str()});
+    EXPECT_THROW(populateConfig(result, cfg), std::runtime_error);
+}
+
+TEST_F(SilentConfig, SavePresetOption)
+{
+    const auto file = (tmp.path() / "photos.toml").string();
+    const auto a = makeDir("a");
+    const auto b = makeDir("b");
+    const auto save = [&](std::vector<const char*> args) {
+        args.insert(args.begin(), "duplicates");
+        const auto result = parse(std::move(args));
+        Config config("/data", "/cache");
+        populateConfig(result, config);
+        return runSavePreset(result, config);
+    };
+
+    EXPECT_FALSE(save({"--scan-dir", a.c_str()}));
+    EXPECT_FALSE(fs::exists(file));
+    EXPECT_TRUE(save({"--scan-dir", a.c_str(), "--save-preset", file.c_str()}));
+
+    // Change the preset
+    EXPECT_TRUE(save({"--preset",
+                      file.c_str(),
+                      "--scan-dir",
+                      b.c_str(),
+                      "--save-preset",
+                      file.c_str()}));
+
+    loadPreset(file, cfg);
+    EXPECT_EQ(cfg.scanDirs(), (std::vector<fs::path> {a, b}));
+
+    // Replace it
+    EXPECT_TRUE(save({"--scan-dir", b.c_str(), "--save-preset", file.c_str()}));
+    loadPreset(file, cfg);
+    EXPECT_EQ(cfg.scanDirs(), (std::vector<fs::path> {b}));
 }
 
 TEST_F(SilentConfig, MetricsFileFlagTriggersReview)
 {
     // The hidden --metrics-file flag loads the listed paths and reports usage,
     // signalling the caller to exit.
-    core::file::TempDir tmp("dups");
     core::file::write(tmp.path() / "files.txt", "\"/a/b\"\n/c/d\n");
     const std::string path = (tmp.path() / "files.txt").string();
 
@@ -170,19 +264,15 @@ TEST_F(SilentConfig, FilePathOptions)
     const auto base = fs::temp_directory_path();
     const auto allPath = (base / "all.txt").string();
     const auto dupPath = (base / "dup.txt").string();
-    const auto ignPath = (base / "ign.txt").string();
 
     auto result = parse({"duplicates",
                          "--all-files",
                          allPath.c_str(),
                          "--dup-files",
-                         dupPath.c_str(),
-                         "--ign-files",
-                         ignPath.c_str()});
+                         dupPath.c_str()});
     populateConfig(result, cfg);
     EXPECT_EQ(cfg.allFilesPath(), base / "all.txt");
     EXPECT_EQ(cfg.dupFilesPath(), base / "dup.txt");
-    EXPECT_EQ(cfg.ignFilesPath(), base / "ign.txt");
 }
 
 namespace {
