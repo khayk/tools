@@ -573,6 +573,7 @@ TEST_F(DuplicateDeletionTest, MenuUpdatesThePreset)
            "d\n1\nb\n"      // delete "a" from it, go back to the group
            "i\n"            // ignore the first group
            "k\na\n1\nq\n"); // second group: open the keep list, add "c", quit
+    EXPECT_EQ(deleteInteractively(first, ctx), Flow::Retry); // the list was edited
     EXPECT_EQ(deleteInteractively(first, ctx), Flow::Done);
     EXPECT_EQ(deleteInteractively(second, ctx), Flow::Quit);
 
@@ -609,6 +610,56 @@ TEST_F(DuplicateDeletionTest, DeletePaths_EmptyList)
     deleteInteractively(files, ctx);
 
     EXPECT_TRUE(log.contains("Path list is empty"));
+}
+
+TEST_F(DuplicateDeletionTest, DeleteDuplicates_EditedListResolvesTheGroup)
+{
+    MuteLogger mute;
+    MockDuplicateGroups groups;
+
+    const std::vector<PathsVec> groupVec {{"a/1.txt", "b/2.txt"},
+                                          {"c/3.txt", "d/4.txt"}};
+
+    EXPECT_CALL(groups, numGroups()).Times(1);
+    EXPECT_CALL(groups, enumGroups(testing::_))
+        .WillOnce([&groupVec](const DupGroupCallback& cb) {
+            emulateDupGroups(groupVec, cb);
+        });
+
+    EXPECT_CALL(strategy, remove(fs::path("b/2.txt"))).Times(1);
+    EXPECT_CALL(strategy, remove(fs::path("c/3.txt"))).Times(1);
+
+    // The user never selects a file, only edits the lists
+    in.str("k\na\n1\nb\nb\n"   // first group: add "a" to the keep list, go back
+           "d\na\n1\nb\nb\n"); // second group: add "c" to the delete list, go back
+    deleteDuplicates(groups, ctx);
+}
+
+TEST_F(DuplicateDeletionTest, DeleteDuplicates_DeletedFileIsNotOfferedAfterEdit)
+{
+    MuteLogger mute;
+    MockDuplicateGroups groups;
+
+    ctx.deleteFromPaths().add(fs::path {"x/old"});
+
+    const std::vector<PathsVec> groupVec {{"x/old/1.txt", "x/2.txt", "y/3.txt"}};
+
+    EXPECT_CALL(groups, numGroups()).Times(1);
+    EXPECT_CALL(groups, enumGroups(testing::_))
+        .WillOnce([&groupVec](const DupGroupCallback& cb) {
+            emulateDupGroups(groupVec, cb);
+        });
+
+    // The first one is deleted before asking, the last one is after the selection
+    EXPECT_CALL(strategy, remove(fs::path("x/old/1.txt"))).Times(1);
+    EXPECT_CALL(strategy, remove(fs::path("y/3.txt"))).Times(1);
+
+    // Remove "x/old" from the delete list, go back, keep the first of the two files
+    in.str("d\nd\n1\nb\n1\n");
+    deleteDuplicates(groups, ctx);
+
+    EXPECT_TRUE(ctx.deleteFromPaths().empty());
+    EXPECT_FALSE(out.str().contains("1.txt"));
 }
 
 TEST_F(DuplicateDeletionTest, OpenDirectories_CallsOpenerForUniqueParents)

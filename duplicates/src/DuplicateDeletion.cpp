@@ -255,7 +255,8 @@ Navigation editConfig(const PathsVec& files,
         return deletePaths(concat("Delete from ", listName), paths, io);
     });
 
-    return io.run(menu);
+    // Leave the menu of the group too, the edited list may resolve it
+    return io.run(menu) == Navigation::Quit ? Navigation::Quit : Navigation::Back;
 }
 
 } // namespace
@@ -401,6 +402,10 @@ Flow deleteInteractively(PathsVec& files,
     });
 
     auto navigation = ctx.io().run(menu, false);
+    if (navigation == Navigation::Continue)
+    {
+        return Flow::Retry; // back from editing a list
+    }
     return navigation == Navigation::Quit ? Flow::Quit : Flow::Done;
 }
 
@@ -474,12 +479,13 @@ public:
     bool process(const DupGroup& group, size_t groupIdx, size_t totalGroups)
     {
         auto flow = Flow::Retry;
+        auto entries = group.entries;
 
         updateProgress(groupIdx, totalGroups);
 
         while (flow == Flow::Retry)
         {
-            categorizeFiles(group.entries);
+            categorizeFiles(entries);
 
             // Safety: If every file is in a "DeleteFrom" path, we must treat them
             // as selective to avoid deleting the entire group by accident.
@@ -491,7 +497,11 @@ public:
             else
             {
                 // Delete the "unwanted" ones immediately, keeping the "selective" ones
-                // for review
+                // for review. A retry must not offer to keep the deleted ones.
+                const PathsSet deleted(autoDelete_.begin(), autoDelete_.end());
+                std::erase_if(entries, [&deleted](const auto& e) {
+                    return deleted.contains(e.file);
+                });
                 deleteFiles(ctx_.strategy(), autoDelete_);
             }
 

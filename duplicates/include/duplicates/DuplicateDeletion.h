@@ -101,7 +101,7 @@ enum class Flow : uint8_t
  * @param details Lines describing the files, displayed when asking the user
  *
  * @return Done if the operation was successful,
-           Retry if the operation need to be retried again
+           Retry if the user edited a list, so the group has to be processed again
            Quit if the user selected quit
  */
 Flow deleteInteractively(PathsVec& files,

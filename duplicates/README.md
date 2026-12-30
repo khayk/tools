@@ -148,6 +148,8 @@ duplicates \
 - `--dry-run` logs what *would* be deleted without deleting anything.
 - At the prompt, type the number of the file to keep or the letter of an action, then
   press Enter. The directory the files have in common is displayed only once, above them.
+- After the keep or delete list is edited at the prompt, the rules are applied to the
+  group again. If they resolve it now, the tool moves on without asking.
 
 How each duplicate group is resolved:
 
@@ -166,6 +168,7 @@ flowchart TD
     names -- yes --> keepShort["Keep the original,<br/>delete the copies"] --> done
     names -- no --> ask{"Ask the user"}
     ask -- "pick a number" --> keepPick["Keep that file,<br/>delete the rest"] --> done
+    ask -- "edit the keep<br/>or delete list" --> ignored
     ask -- ignore --> ign["Add the files to<br/>the ignore rules"] --> done
     ask -- quit --> stop(["Stop"])
 ```
