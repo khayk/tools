@@ -565,19 +565,19 @@ TEST_F(DuplicateDeletionTest, MenuUpdatesThePreset)
     EXPECT_CALL(strategy, remove(testing::_)).Times(0);
 
     watchChanges(preset, state);
-    PathsVec first {"/a/file1.txt", "/b/file2.txt"};
-    PathsVec second {"/c/file3.txt", "/d/file4.txt"};
+    const auto& dir = tmp.path();
+    PathsVec first {dir / "a" / "file1.txt", dir / "b" / "file2.txt"};
+    PathsVec second {dir / "c" / "file3.txt", dir / "d" / "file4.txt"};
 
-    in.str("k\na\n1\nb\n"   // open the keep list, add /a, go back to the list
-           "d\n1\nb\n"      // delete /a from it, go back to the group
+    in.str("k\na\n1\nb\n"   // open the keep list, add "a", go back to the list
+           "d\n1\nb\n"      // delete "a" from it, go back to the group
            "i\n"            // ignore the first group
-           "k\na\n1\nq\n"); // second group: open the keep list, add /c, quit
+           "k\na\n1\nq\n"); // second group: open the keep list, add "c", quit
     EXPECT_EQ(deleteInteractively(first, ctx), Flow::Done);
     EXPECT_EQ(deleteInteractively(second, ctx), Flow::Quit);
 
     loadPreset(preset, cfg);
-    EXPECT_THAT(cfg.dirsToKeepFrom(),
-                testing::ElementsAre(fs::absolute("/c").lexically_normal()));
+    EXPECT_THAT(cfg.dirsToKeepFrom(), testing::ElementsAre(dir / "c"));
     EXPECT_EQ(cfg.ignoredFiles().size(), 2U);
     EXPECT_TRUE(cfg.dirsToDeleteFrom().empty());
 }

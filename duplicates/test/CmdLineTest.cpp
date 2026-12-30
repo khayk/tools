@@ -59,7 +59,7 @@ TEST_F(SilentConfig, PopulateConfigAppliesDefaultSizes)
     auto result = parse({"duplicates"});
     populateConfig(result, cfg);
     EXPECT_EQ(cfg.minFileSizeBytes(), 1U);
-    EXPECT_EQ(cfg.maxFileSizeBytes(), 10UL * 1024 * 1024 * 1024);
+    EXPECT_EQ(cfg.maxFileSizeBytes(), 10ULL * 1024 * 1024 * 1024);
 
     // The defaults shown by --help must be the ones in effect
     EXPECT_EQ(cfg.minFileSizeBytes(), result["min-size"].as<uint64_t>());
