@@ -53,4 +53,5 @@
 22. [ ] after deleting duplicate files, if it turned out that the folder became empty, delete that folder and go up till the root directory, as long as there are no file. In order to activate this type of deletion, introduce an command line options.
 23. [x] `--min-size` is 1024 bytes by default according to the help and the README, but it is 1 byte in reality (`applyDefaults` in `Config.cpp`), so tiny files are also deleted. Choose one
     - 1 is chosen, a test ensures that the help shows the default in effect
-24. [ ] README says that all.txt and duplicates.txt are in the cache directory, but they are in the config directory (`dataDir_` in `Config.cpp`), on macOS it is `~/Library/Preferences/duplicates`. The logs and the runs are there too. Decide where each of them belongs
+24. [x] README says that all.txt and duplicates.txt are in the cache directory, but they are in the config directory (`dataDir_` in `Config.cpp`), on macOS it is `~/Library/Preferences/duplicates`. The logs and the runs are there too. Decide where each of them belongs
+    - All of them are in the data directory, on macOS it is `~/Library/Application Support/duplicates`. The cache can be emptied by the system, which would break `--restore`

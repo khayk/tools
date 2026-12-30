@@ -93,7 +93,7 @@ int main(int argc, const char* argv[])
             return 0;
         }
 
-        Config cfg(core::dirs::config(), core::dirs::cache());
+        Config cfg(core::dirs::data(), core::dirs::cache());
         const auto console = core::utl::makeStdoutSink();
         console->set_level(result.contains("verbose") ? spdlog::level::trace
                                                       : spdlog::level::info);

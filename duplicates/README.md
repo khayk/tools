@@ -221,9 +221,15 @@ deletion once more.
 
 ## Output files
 
-Written to the platform cache directory (printed with `--verbose`):
+Written to the data directory of the application (printed with `--verbose`):
+
+- macOS: `~/Library/Application Support/duplicates`
+- Linux: `~/.local/share/duplicates`
+- Windows: `%LOCALAPPDATA%\duplicates`
 
 | File | Contents |
 |---|---|
 | `all.txt` | Every file path that was scanned |
 | `duplicates.txt` | Duplicate groups (one group per block) |
+| `logs/` | A log file for each run |
+| `runs/` | What `--restore` needs, don't delete it if you want to restore files |

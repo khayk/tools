@@ -50,7 +50,7 @@ bool runSavePreset(const cxxopts::ParseResult& opts, const Config& cfg);
 /**
  * @brief Run the --list-runs and --restore commands if requested
  *
- * Both work on the runs kept in the cache directory and replace the normal
+ * Both work on the runs kept in the runs directory and replace the normal
  * scan/delete pipeline. --restore honours the configured dry-run setting.
  *
  * @param opts Parsed and ready to use command line options
