@@ -38,15 +38,16 @@ runs:
           fs.mkdirSync(dir, { recursive: true });
           core.exportVariable('VCPKG_BINARY_SOURCES', `clear;files,${dir},readwrite`);
 
-    - name: Cache vcpkg binary archives
-      uses: actions/cache@v4
+    - name: Restore vcpkg binary archives
+      id: vcpkg-cache
+      uses: actions/cache/restore@v4
       with:
         path: ${{ runner.temp }}/vcpkg-binary-cache
-        # The run id makes every key unique, so actions/cache always saves a
-        # fresh archive (a stable key would hit on every run and never re-save,
-        # freezing the cache). restore-keys then prefix-matches the most recent
+        # The run id and attempt make every key unique, so a fresh archive is
+        # always saved (an existing key can't be saved again, which would freeze
+        # the cache). restore-keys then prefix-matches the most recent
         # previous cache, so the dir keeps accumulating built packages.
-        key: vcpkg-${{ runner.os }}-${{ inputs.vcpkg-commit }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}
+        key: vcpkg-${{ runner.os }}-${{ inputs.vcpkg-commit }}-${{ hashFiles('vcpkg.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
           vcpkg-${{ runner.os }}-${{ inputs.vcpkg-commit }}-${{ hashFiles('vcpkg.json') }}-
           vcpkg-${{ runner.os }}-${{ inputs.vcpkg-commit }}-
@@ -97,3 +98,12 @@ runs:
         }
         Write-Host "Configure failed after $attempts attempts"
         exit 1
+
+    # actions/cache saves only when the whole job succeeds, so a failed test or a
+    # cancelled run would throw away hours of building. Save it right here instead.
+    - name: Save vcpkg binary archives
+      if: always() && steps.vcpkg-cache.outcome == 'success'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ runner.temp }}/vcpkg-binary-cache
+        key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
