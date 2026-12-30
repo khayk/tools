@@ -99,6 +99,14 @@ TEST_F(PresetTest, MissingSettingsHaveDefaults)
     EXPECT_TRUE(loaded.dirsToKeepFrom().empty());
     EXPECT_EQ(loaded.minFileSizeBytes(), cfg.minFileSizeBytes());
     EXPECT_EQ(loaded.maxFileSizeBytes(), cfg.maxFileSizeBytes());
+    EXPECT_EQ(loaded.exclusionPatterns(), cfg.exclusionPatterns());
+}
+
+TEST_F(PresetTest, DefaultExclusionsCanBeRemoved)
+{
+    ASSERT_FALSE(cfg.exclusionPatterns().empty());
+    file::write(preset, "exclusion_patterns = []\n");
+    EXPECT_TRUE(reload().exclusionPatterns().empty());
 }
 
 TEST_F(PresetTest, OnlyTheChangedRuleIsSaved)

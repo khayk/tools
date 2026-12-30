@@ -155,9 +155,30 @@ TEST_F(SilentConfig, UpdateFreqOption)
 
 TEST_F(SilentConfig, ExcludeOption)
 {
-    auto result = parse({"duplicates", "--exclude", "pat1", "--exclude", "pat2"});
-    populateConfig(result, cfg);
-    EXPECT_EQ(cfg.exclusionPatterns().size(), 2U);
+    populateConfig(parse({"duplicates"}), cfg);
+    auto expected = cfg.exclusionPatterns();
+    EXPECT_FALSE(expected.empty());
+
+    populateConfig(parse({"duplicates", "--exclude", "pat1", "--exclude", "pat2"}),
+                   cfg);
+    expected.insert(expected.end(), {"pat1", "pat2"});
+    EXPECT_EQ(cfg.exclusionPatterns(), expected);
+}
+
+TEST_F(SilentConfig, ClearExclusionsOption)
+{
+    // The position of the flag doesn't matter
+    populateConfig(parse({"duplicates", "--exclude", "mine", "--clear-exclusions"}),
+                   cfg);
+    EXPECT_EQ(cfg.exclusionPatterns(), std::vector<std::string> {"mine"});
+
+    // The ones of the preset are also dropped
+    const auto file = (tmp.path() / "photos.toml").string();
+    savePreset(file, cfg);
+    populateConfig(
+        parse({"duplicates", "--preset", file.c_str(), "--clear-exclusions"}),
+        cfg);
+    EXPECT_TRUE(cfg.exclusionPatterns().empty());
 }
 
 TEST_F(SilentConfig, KeepAndDeletePathOptions)

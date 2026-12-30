@@ -29,6 +29,17 @@ no duplicate are rarely read in full.
 
 Files outside the configured size range and files in the trash are skipped.
 
+Files that belong to a program are skipped too, because deleting one can break it:
+
+- `.git`, `.svn`, `.hg` and `node_modules` directories
+- `.app` and `.photoslibrary` directories on macOS
+- `.DS_Store`, `Thumbs.db` and `desktop.ini` files
+
+These are the default exclusion patterns, and `--exclude` adds to them. To remove any of them,
+edit `exclusion_patterns` in a [preset](#presets), or use `--clear-exclusions` and give the
+patterns you want with `--exclude`. To scan such a directory once, give it to `--scan-dir`
+directly.
+
 Deleted files are moved to the trash (Recycle Bin) of the drive they are on, so nothing is copied between drives. As long as you don't empty the trash, they can be [restored](#restoring-deleted-files). If a drive has no trash, its files are not deleted and the tool shows an error. On Windows this includes network drives, USB sticks, drives with the Recycle Bin turned off, and files too big for the Recycle Bin. When the Recycle Bin gets full, Windows permanently deletes the oldest files in it, so after a very large cleanup some files may not be restorable. On Linux, the trash follows the [freedesktop.org specification](https://specifications.freedesktop.org/trash/latest/), so the files are also visible in the file manager. The home trash is always `~/.local/share/Trash`, even if `XDG_DATA_HOME` is set.
 
 ## Presets
@@ -85,7 +96,8 @@ duplicates [options]
 | `--preset <path>` | — | `.toml` file with the settings of a task, see [Presets](#presets) |
 | `--save-preset <path>` | — | Save the settings of this command as a preset and exit. An existing file is replaced |
 | `--scan-dir <path>` | — | Directory to scan (repeatable) |
-| `--exclude <regex>` | — | Exclusion pattern (repeatable) |
+| `--exclude <regex>` | — | Exclusion pattern, added to the default ones (repeatable) |
+| `--clear-exclusions` | | Use only the patterns given by `--exclude`, not the default ones or the ones of the preset |
 | `--keep-path <path>` | — | Prefer keeping files from this path (repeatable) |
 | `--delete-path <path>` | — | Auto-delete duplicates from this path (repeatable) |
 | `--min-size <bytes>` | `1` | Ignore files smaller than this |

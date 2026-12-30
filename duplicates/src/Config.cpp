@@ -322,6 +322,13 @@ void applyDefaults(Config& cfg)
     cfg.setAllFilesPath("all.txt");
     cfg.setDupFilesPath("duplicates.txt");
     cfg.setDryRun(false);
+
+    // These belong to a program, deleting a file inside can break it
+    cfg.setExclusionPatterns({
+        R"([/\\](\.git|\.svn|\.hg|node_modules)$)",
+        R"(\.(app|photoslibrary)$)",                     // Directories on macOS
+        R"([/\\](\.DS_Store|Thumbs\.db|desktop\.ini)$)", // Created by the system
+    });
 }
 
 void logConfig(const Config& cfg)
@@ -337,7 +344,8 @@ void logConfig(const Config& cfg)
     spdlog::trace(pattern, "Duplicate files path", cfg.dupFilesPath());
     spdlog::log(level, pattern, "Preset path", cfg.presetPath());
     spdlog::log(level, pattern, "Scan directories", concat(cfg.scanDirs(), ", "));
-    spdlog::log(level,
+    // There are default ones, so show them before every scan
+    spdlog::log(cfg.scanDirs().empty() ? level : spdlog::level::info,
                 pattern,
                 "Exclusion patterns",
                 concat(cfg.exclusionPatterns(), ", "));

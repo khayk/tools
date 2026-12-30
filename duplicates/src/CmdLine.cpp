@@ -199,8 +199,11 @@ void defineOptions(cxxopts::Options& opts)
         ("scan-dir", "Directory to scan (repeatable)",
             cxxopts::value<std::vector<std::string>>())
 
-        ("exclude", "Exclude regex pattern (repeatable)",
+        ("exclude", "Exclude regex pattern, added to the default ones (repeatable)",
             cxxopts::value<std::vector<std::string>>())
+
+        ("clear-exclusions", "Use only the patterns given by --exclude, not the default "
+            "ones or the ones of the preset")
 
         ("keep-path", "Path to keep from (repeatable)",
             cxxopts::value<std::vector<std::string>>())
@@ -335,6 +338,11 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
     addDirs(opts, "scan-dir", cfg, &Config::addScanDir);
     addDirs(opts, "keep-path", cfg, &Config::addDirToKeepFrom);
     addDirs(opts, "delete-path", cfg, &Config::addDirToDeleteFrom);
+
+    if (opts.contains("clear-exclusions"))
+    {
+        cfg.setExclusionPatterns({});
+    }
 
     if (opts.contains("exclude"))
     {

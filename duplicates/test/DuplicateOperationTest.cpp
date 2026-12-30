@@ -86,6 +86,36 @@ TEST_F(DuplicateOperationTest, ScanDirectoriesSkipsTheTrash)
     EXPECT_EQ(inTrash.numFiles(), 1);
 }
 
+TEST_F(DuplicateOperationTest, ScanDirectoriesSkipsFilesOfPrograms)
+{
+    const auto library = scanDir / "Photos.photoslibrary";
+    for (const auto& file : {scanDir / ".git" / "config",
+                             scanDir / "node_modules" / "lib" / "index.js",
+                             scanDir / "Tool.app" / "tool",
+                             library / "a.jpg",
+                             scanDir / "photos" / ".DS_Store",
+                             // Only similar names
+                             scanDir / ".gitignore",
+                             scanDir / "my.github" / "a.txt",
+                             scanDir / "node_modules.txt",
+                             scanDir / "app" / "a.txt"})
+    {
+        fs::create_directories(file.parent_path());
+        file::write(file, "hello");
+    }
+
+    DuplicateDetector detector;
+    cfg.addScanDir(scanDir);
+    scanDirectories(cfg, detector, progress);
+    EXPECT_EQ(detector.numFiles(), 4);
+
+    // It is scanned when it is asked for
+    DuplicateDetector libraryDetector;
+    cfg.setScanDirs({library});
+    scanDirectories(cfg, libraryDetector, progress);
+    EXPECT_EQ(libraryDetector.numFiles(), 1);
+}
+
 TEST_F(DuplicateOperationTest, DetectDuplicatesSkipsWhenConfigured)
 {
     DuplicateDetector detector;
