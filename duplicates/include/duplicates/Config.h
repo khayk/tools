@@ -84,6 +84,12 @@ public:
     bool dryRun() const noexcept;
     void setDryRun(bool value);
 
+    /**
+     * @brief Whether to remove the directories left empty by the deletion
+     */
+    bool removeEmptyDirs() const noexcept;
+    void setRemoveEmptyDirs(bool value);
+
 private:
     std::vector<fs::path> scanDirs_;
     std::vector<fs::path> dirsToKeepFrom_;
@@ -104,6 +110,7 @@ private:
     std::chrono::milliseconds updateFrequency_ {};
     bool skipDetection_ {false};
     bool dryRun_ {false};
+    bool removeEmptyDirs_ {false};
 };
 
 void logConfig(const Config& cfg);

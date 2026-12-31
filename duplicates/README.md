@@ -100,6 +100,7 @@ duplicates [options]
 | `--clear-exclusions` | | Use only the patterns given by `--exclude`, not the default ones or the ones of the preset |
 | `--keep-path <path>` | — | Prefer keeping files from this path (repeatable) |
 | `--delete-path <path>` | — | Auto-delete duplicates from this path (repeatable) |
+| `--remove-empty-dirs` | `false` | Remove the directories left empty by the deletion, see [Empty directories](#empty-directories) |
 | `--min-size <bytes>` | `1` | Ignore files smaller than this |
 | `--max-size <bytes>` | `10737418240` | Ignore files larger than this |
 | `--threads <n>` | `0` | Number of threads hashing the files, up to the number of CPUs; `0` uses all |
@@ -172,6 +173,19 @@ flowchart TD
     ask -- ignore --> ign["Add the files to<br/>the ignore rules"] --> done
     ask -- quit --> stop(["Stop"])
 ```
+
+### Empty directories
+
+With `--remove-empty-dirs`, a directory is removed at the end if the deletion left no files
+in it. Then its parent is checked too, and so on.
+
+- Directories that were already empty are not touched, and a parent that has one stays.
+- The directories you scan, keep from or delete from always stay, even if they are empty.
+- A directory having only a `.DS_Store` file is empty too, because Finder creates that file.
+  It is deleted permanently, macOS doesn't keep it in the trash.
+- `--dry-run` doesn't list the directories.
+- `--restore` recreates the directories of the restored files, but not their dates,
+  permissions and tags.
 
 ## Restoring deleted files
 

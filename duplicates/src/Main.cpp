@@ -163,6 +163,11 @@ int main(int argc, const char* argv[])
 
         deleteDuplicates(detector, ctx);
 
+        if (cfg.removeEmptyDirs() && !cfg.dryRun())
+        {
+            removeEmptyDirs(detector, cfg.scanDirs(), ctx);
+        }
+
         if (const auto notice = strategy->notice(); !notice.empty())
         {
             std::cout << '\n' << notice << '\n';

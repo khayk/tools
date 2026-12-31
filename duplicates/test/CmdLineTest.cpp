@@ -114,6 +114,23 @@ TEST_F(SilentConfig, DryRunOption)
     EXPECT_TRUE(cfg.dryRun());
 }
 
+TEST_F(SilentConfig, RemoveEmptyDirsOption)
+{
+    populateConfig(parse({"duplicates"}), cfg);
+    EXPECT_FALSE(cfg.removeEmptyDirs());
+
+    populateConfig(parse({"duplicates", "--remove-empty-dirs"}), cfg);
+    EXPECT_TRUE(cfg.removeEmptyDirs());
+
+    // The flag can also turn off the setting of a preset
+    const auto file = (tmp.path() / "photos.toml").string();
+    savePreset(file, cfg);
+    populateConfig(
+        parse({"duplicates", "--preset", file.c_str(), "--remove-empty-dirs=false"}),
+        cfg);
+    EXPECT_FALSE(cfg.removeEmptyDirs());
+}
+
 TEST_F(SilentConfig, DryRunDefaultsToRealDeletionWithoutFlag)
 {
     // Without an explicit --dry-run, the authoritative default (false) must hold.

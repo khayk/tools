@@ -48,6 +48,10 @@ void forEachSetting(const Visitor& visit)
           "Never ask about these files",
           &Config::ignoredFiles,
           &Config::setIgnoredFiles);
+    visit("remove_empty_dirs",
+          "Remove the directories left empty by the deletion",
+          &Config::removeEmptyDirs,
+          &Config::setRemoveEmptyDirs);
     visit("min_file_size_bytes",
           "Skip smaller files, 1 skips only the empty ones",
           &Config::minFileSizeBytes,
@@ -80,6 +84,16 @@ void fromToml(const toml::node& node, T& number)
         fail(node.source(), "a whole number is expected");
     }
     number = *value;
+}
+
+void fromToml(const toml::node& node, bool& flag)
+{
+    const auto value = node.value_exact<bool>();
+    if (!value)
+    {
+        fail(node.source(), "true or false is expected");
+    }
+    flag = *value;
 }
 
 void fromToml(const toml::node& node, milliseconds& ms)
@@ -240,7 +254,8 @@ void savePreset(const fs::path& file, const Config& cfg)
     checkExtension(file);
 
     std::ostringstream oss;
-    oss << "# Updated by duplicates, your comments are not preserved\n";
+    oss << std::boolalpha
+        << "# Updated by duplicates, your comments are not preserved\n";
     forEachSetting([&](auto name, auto comment, auto get, auto) {
         oss << std::format("\n# {}\n{} = ", comment, name) << toToml((cfg.*get)())
             << '\n';

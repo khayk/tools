@@ -211,6 +211,9 @@ void defineOptions(cxxopts::Options& opts)
         ("delete-path", "Path to delete from (repeatable)",
             cxxopts::value<std::vector<std::string>>())
 
+        ("remove-empty-dirs", "Remove the directories left empty by the deletion",
+            cxxopts::value<bool>())
+
         ("min-size", "Ignore files smaller than this (bytes)",
             cxxopts::value<uint64_t>()->default_value("1"))
 
@@ -338,6 +341,11 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
     addDirs(opts, "scan-dir", cfg, &Config::addScanDir);
     addDirs(opts, "keep-path", cfg, &Config::addDirToKeepFrom);
     addDirs(opts, "delete-path", cfg, &Config::addDirToDeleteFrom);
+
+    if (opts.contains("remove-empty-dirs"))
+    {
+        cfg.setRemoveEmptyDirs(opts["remove-empty-dirs"].as<bool>());
+    }
 
     if (opts.contains("clear-exclusions"))
     {

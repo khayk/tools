@@ -756,4 +756,77 @@ TEST_F(DuplicateDeletionTest, DeleteDuplicates_IgnoreMovesToNextGroup)
     EXPECT_TRUE(ctx.ignoredPaths().contains(fs::path("b/y.bin")));
 }
 
+class RemoveEmptyDirsTest : public DuplicateDeletionTest
+{
+protected:
+    MuteLogger mute;
+    file::TempDir tmp {"empty-dirs"};
+    fs::path root {tmp.path()};
+
+    void makeFile(const fs::path& relPath) const
+    {
+        fs::create_directories((root / relPath).parent_path());
+        file::write(root / relPath, "content");
+    }
+
+    // The files that don't exist are the deleted ones
+    void run(const PathsVec& relPaths)
+    {
+        PathsVec files;
+        for (const auto& relPath : relPaths)
+        {
+            files.push_back(root / relPath);
+        }
+
+        const MockDuplicateGroups groups;
+        EXPECT_CALL(groups, enumGroups(testing::_))
+            .WillOnce([&files](const DupGroupCallback& cb) {
+                emulateDupGroups({files}, cb);
+            });
+        removeEmptyDirs(groups, {root}, ctx);
+    }
+};
+
+TEST_F(RemoveEmptyDirsTest, RemovesEmptyParentsToo)
+{
+    fs::create_directories(root / "a/b");
+    fs::create_directories(root / "a/c/d");
+    run({"a/b/1", "a/b/2", "a/c/d/3", "4"});
+
+    EXPECT_FALSE(fs::exists(root / "a"));
+    EXPECT_TRUE(fs::exists(root)); // it is scanned
+}
+
+TEST_F(RemoveEmptyDirsTest, KeepsDirsWithOtherEntries)
+{
+    makeFile("file/kept");
+    makeFile("file/.DS_Store");
+    fs::create_directories(root / "dir/was empty before");
+    run({"file/1", "file/kept", "dir/2"});
+
+    EXPECT_TRUE(fs::exists(root / "file/kept"));
+    EXPECT_TRUE(fs::exists(root / "file/.DS_Store"));
+    EXPECT_TRUE(fs::exists(root / "dir/was empty before"));
+}
+
+TEST_F(RemoveEmptyDirsTest, KeepsDirsInUse)
+{
+    fs::create_directories(root / "keep");
+    fs::create_directories(root / "delete");
+    state.keepFrom.add(root / "keep");
+    state.deleteFrom.add(root / "keep/../delete/"); // the same directory
+    run({"keep/1", "delete/2"});
+
+    EXPECT_TRUE(fs::exists(root / "keep"));
+    EXPECT_TRUE(fs::exists(root / "delete"));
+}
+
+TEST_F(RemoveEmptyDirsTest, FinderFileDoesNotCount)
+{
+    makeFile("a/b/.DS_Store");
+    run({"a/b/1"});
+
+    EXPECT_FALSE(fs::exists(root / "a"));
+}
+
 } // namespace tools::dups

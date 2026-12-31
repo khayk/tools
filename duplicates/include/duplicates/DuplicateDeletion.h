@@ -117,4 +117,20 @@ Flow deleteInteractively(PathsVec& files,
  */
 void deleteDuplicates(const IDuplicateGroups& duplicates, DeletionContext& ctx);
 
+
+/**
+ * @brief Removes the directories of the deleted duplicates if they are left empty,
+ * then their parents if they are empty too
+ *
+ * The directories to scan, keep from and delete from stay, because the next run with
+ * the same settings needs them.
+ *
+ * @param duplicates The groups of duplicates, after the deletion
+ * @param scanDirs The scanned directories
+ * @param ctx Context for deletion process
+ */
+void removeEmptyDirs(const IDuplicateGroups& duplicates,
+                     const PathsVec& scanDirs,
+                     DeletionContext& ctx);
+
 } // namespace tools::dups

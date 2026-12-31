@@ -309,6 +309,16 @@ void Config::setDryRun(bool value)
     dryRun_ = value;
 }
 
+bool Config::removeEmptyDirs() const noexcept
+{
+    return removeEmptyDirs_;
+}
+
+void Config::setRemoveEmptyDirs(bool value)
+{
+    removeEmptyDirs_ = value;
+}
+
 // --------------------------------------------------------------------------------------
 //                                 HELPER FUNCTIONS
 // --------------------------------------------------------------------------------------
@@ -322,6 +332,7 @@ void applyDefaults(Config& cfg)
     cfg.setAllFilesPath("all.txt");
     cfg.setDupFilesPath("duplicates.txt");
     cfg.setDryRun(false);
+    cfg.setRemoveEmptyDirs(false);
 
     // These belong to a program, deleting a file inside can break it
     cfg.setExclusionPatterns({
@@ -358,6 +369,7 @@ void logConfig(const Config& cfg)
                 "Directories to delete from",
                 concat(cfg.dirsToDeleteFrom(), ", "));
     spdlog::log(level, pattern, "Ignored files", cfg.ignoredFiles().size());
+    spdlog::log(level, pattern, "Remove empty directories", cfg.removeEmptyDirs());
     spdlog::trace(pattern, "Cache directory", cfg.cacheDir());
     spdlog::trace(pattern, "Runs directory", cfg.runsDir());
     spdlog::trace(pattern, "Min file size bytes", cfg.minFileSizeBytes());

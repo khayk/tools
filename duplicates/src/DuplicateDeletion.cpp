@@ -42,6 +42,34 @@ bool findPath(const PathsSet& delDirs, const fs::path& path)
 };
 
 
+// The user can write the same directory differently, e.g. "." or "photos/"
+bool isAnyOf(const fs::path& dir, const auto& dirs)
+{
+    return std::ranges::any_of(dirs, [&dir](const auto& other) {
+        std::error_code ec;
+        return fs::equivalent(dir, other, ec);
+    });
+}
+
+bool removeIfEmpty(const fs::path& dir)
+{
+    // Finder creates it in the directories it displays
+    constexpr std::string_view finderFile = ".DS_Store";
+
+    for (const auto& entry : fs::directory_iterator(dir))
+    {
+        if (entry.path().filename() != finderFile)
+        {
+            return false;
+        }
+    }
+
+    fs::remove(dir / finderFile);
+    fs::remove(dir);
+    spdlog::info("Removed the empty directory: {}", dir);
+    return true;
+}
+
 // The lists contradict each other about such a file, only the user can decide
 bool isInBothLists(const fs::path& file, DeletionContext& ctx)
 {
@@ -580,6 +608,45 @@ void deleteDuplicates(const IDuplicateGroups& duplicates, DeletionContext& ctx)
 
     ctx.progress().finish([&](auto& os) {
         os << "Finished at group " << i << " of " << total;
+    });
+}
+
+void removeEmptyDirs(const IDuplicateGroups& duplicates,
+                     const PathsVec& scanDirs,
+                     DeletionContext& ctx)
+{
+    const auto isInUse = [&](const fs::path& dir) {
+        return isAnyOf(dir, scanDirs) || isAnyOf(dir, ctx.keepFromPaths().paths()) ||
+               isAnyOf(dir, ctx.deleteFromPaths().paths());
+    };
+
+    duplicates.enumGroups([&](const DupGroup& group) {
+        for (const auto& e : group.entries)
+        {
+            try
+            {
+                auto dir = fs::absolute(e.file).parent_path();
+
+                // The directory may be already removed because of another file
+                if (fs::exists(e.file) || !fs::exists(dir))
+                {
+                    continue;
+                }
+
+                while (!isInUse(dir) && removeIfEmpty(dir))
+                {
+                    dir = dir.parent_path();
+                }
+            }
+            catch (const std::exception& ex)
+            {
+                spdlog::error(
+                    "Error '{}' while removing the empty directories of '{}'",
+                    ex.what(),
+                    e.file);
+            }
+        }
+        return true;
     });
 }
 

@@ -66,6 +66,7 @@ TEST_F(PresetTest, SavedSettingsAreLoaded)
     cfg.setMaxFileSizeBytes(20);
     cfg.setThreads(1);
     cfg.setUpdateFrequency(std::chrono::milliseconds(30));
+    cfg.setRemoveEmptyDirs(true);
 
     savePreset(preset, cfg);
     const auto loaded = reload();
@@ -79,6 +80,7 @@ TEST_F(PresetTest, SavedSettingsAreLoaded)
     EXPECT_EQ(loaded.maxFileSizeBytes(), 20U);
     EXPECT_EQ(loaded.threads(), 1U);
     EXPECT_EQ(loaded.updateFrequency(), std::chrono::milliseconds(30));
+    EXPECT_TRUE(loaded.removeEmptyDirs());
 }
 
 TEST_F(PresetTest, DryRunIsNotSaved)
@@ -157,6 +159,7 @@ TEST_F(PresetTest, InvalidFilesAreRefused)
                                       "dirs_to_keep_from = [1]\n",
                                       "min_file_size_bytes = '1'\n",
                                       "min_file_size_bytes = -1\n",
+                                      "remove_empty_dirs = 1\n",
                                       "not a toml"})
     {
         SCOPED_TRACE(content);
