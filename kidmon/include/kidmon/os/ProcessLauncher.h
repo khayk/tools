@@ -18,8 +18,8 @@ class ProcessLauncher
 public:
     virtual ~ProcessLauncher() = default;
 
-    virtual bool launch(const fs::path& exec, 
-                        const Args& args, 
+    virtual bool launch(const fs::path& exec,
+                        const Args& args,
                         const Env& env = {}) = 0;
 };
 

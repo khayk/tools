@@ -129,28 +129,29 @@ void reportDuplicates(const fs::path& reportPath, const IDuplicateGroups& detect
     std::ostringstream oss;
     std::vector<std::string> sortedLines;
 
-    detector.enumGroups([&out, &oss, &sortedLines, &totalFiles](const DupGroup& group) {
-        totalFiles += group.entries.size();
-        sortedLines.clear();
+    detector.enumGroups(
+        [&out, &oss, &sortedLines, &totalFiles](const DupGroup& group) {
+            totalFiles += group.entries.size();
+            sortedLines.clear();
 
-        for (const auto& e : group.entries)
-        {
-            oss.str("");
-            oss << group.groupId << separator
-                << std::string_view(e.sha256).substr(0, 16) << separator << e.size
-                << separator << core::file::path2s(e.file);
-            sortedLines.emplace_back(oss.str());
-        }
+            for (const auto& e : group.entries)
+            {
+                oss.str("");
+                oss << group.groupId << separator
+                    << std::string_view(e.sha256).substr(0, 16) << separator << e.size
+                    << separator << core::file::path2s(e.file);
+                sortedLines.emplace_back(oss.str());
+            }
 
-        std::ranges::sort(sortedLines);
-        for (const auto& line : sortedLines)
-        {
-            out << line << '\n';
-        }
+            std::ranges::sort(sortedLines);
+            for (const auto& line : sortedLines)
+            {
+                out << line << '\n';
+            }
 
-        out << '\n';
-        return true;
-    });
+            out << '\n';
+            return true;
+        });
 
     spdlog::info("Found {} duplicate files in {} groups",
                  totalFiles - detector.numGroups(),

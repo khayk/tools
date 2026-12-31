@@ -40,10 +40,10 @@ class DuplicateOperationTest : public ::testing::Test
 
 protected:
     utl::LogCaptureSt log;
-    file::TempDir tmp{"dups"};
-    fs::path scanDir{tmp.path() / "scan"};
-    Config cfg{tmp.path() / "data", tmp.path() / "cache"};
-    Progress progress{nullptr};
+    file::TempDir tmp {"dups"};
+    fs::path scanDir {tmp.path() / "scan"};
+    Config cfg {tmp.path() / "data", tmp.path() / "cache"};
+    Progress progress {nullptr};
 };
 
 TEST_F(DuplicateOperationTest, ScanDirectoriesAddsFiles)

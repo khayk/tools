@@ -73,9 +73,9 @@ Argv buildEnvp(const km::Env& env)
     {
         std::string entry(*ep);
         const auto eq = entry.find('=');
-        const std::string_view key =
-            eq == std::string::npos ? std::string_view(entry)
-                                    : std::string_view(entry).substr(0, eq);
+        const std::string_view key = eq == std::string::npos
+                                         ? std::string_view(entry)
+                                         : std::string_view(entry).substr(0, eq);
         if (!overridden(key))
         {
             result.strings.push_back(std::move(entry));
@@ -127,9 +127,7 @@ void closeInheritedFds(const int limit)
 }
 
 // Double-fork so the grandchild is adopted by launchd (no zombie).
-bool forkAndExec(const fs::path& exec,
-                 const km::Args& args,
-                 const km::Env& env)
+bool forkAndExec(const fs::path& exec, const km::Args& args, const km::Env& env)
 {
     auto argv = buildArgv(exec, args);
     auto envp = buildEnvp(env);
@@ -159,9 +157,7 @@ bool forkAndExec(const fs::path& exec,
     return true;
 }
 
-bool directLaunch(const fs::path& exec,
-                  const km::Args& args,
-                  const km::Env& env)
+bool directLaunch(const fs::path& exec, const km::Args& args, const km::Env& env)
 {
     spdlog::trace("Executing command: {}", exec.string());
     return forkAndExec(exec, args, env);

@@ -154,9 +154,7 @@ HandleUPtr activeUserMaxAllowedToken()
 }
 
 
-bool directLaunch(const fs::path& exec,
-                  const km::Args& args,
-                  const km::Env& env)
+bool directLaunch(const fs::path& exec, const km::Args& args, const km::Env& env)
 {
     STARTUPINFOW startupInfo {};
     PROCESS_INFORMATION processInfo;

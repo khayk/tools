@@ -6,8 +6,8 @@
 
 #include <csignal>
 
-using core::Service;
 using core::Runnable;
+using core::Service;
 using core::utl::LogCaptureSt;
 using core::utl::MuteLogger;
 
@@ -40,7 +40,9 @@ TEST(ServiceTests, DestructorLogsMessage)
     EXPECT_CALL(*runnable, shutdown()).Times(0);
 
     LogCaptureSt cap;
-    { Service service(runnable, "test"); }
+    {
+        Service service(runnable, "test");
+    }
     EXPECT_TRUE(cap.contains("Service is stopped"));
 }
 
@@ -155,9 +157,9 @@ TEST(ServiceTests, RunDoesNothingWhenRunnableExpired)
 TEST(ServiceTests, SigtermCallsShutdown)
 {
     auto runnable = std::make_shared<MockRunnable>();
-    EXPECT_CALL(*runnable, run())
-        .Times(1)
-        .WillOnce([&]() { std::raise(SIGTERM); });
+    EXPECT_CALL(*runnable, run()).Times(1).WillOnce([&]() {
+        std::raise(SIGTERM);
+    });
     EXPECT_CALL(*runnable, shutdown()).Times(1);
 
     MuteLogger mute;
@@ -168,9 +170,9 @@ TEST(ServiceTests, SigtermCallsShutdown)
 TEST(ServiceTests, SigintCallsShutdown)
 {
     auto runnable = std::make_shared<MockRunnable>();
-    EXPECT_CALL(*runnable, run())
-        .Times(1)
-        .WillOnce([&]() { std::raise(SIGINT); });
+    EXPECT_CALL(*runnable, run()).Times(1).WillOnce([&]() {
+        std::raise(SIGINT);
+    });
     EXPECT_CALL(*runnable, shutdown()).Times(1);
 
     MuteLogger mute;

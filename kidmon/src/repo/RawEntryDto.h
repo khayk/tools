@@ -27,8 +27,10 @@ struct ProcDto
     struct glaze
     {
         using T = ProcDto;
-        static constexpr auto VALUE =
-            glz::object(constants::PROC_PATH, &T::path, constants::PROC_SHA, &T::sha256);
+        static constexpr auto VALUE = glz::object(constants::PROC_PATH,
+                                                  &T::path,
+                                                  constants::PROC_SHA,
+                                                  &T::sha256);
     };
 };
 

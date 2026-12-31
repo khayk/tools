@@ -15,7 +15,7 @@ void toJson(const ProcessInfo& pi, nlohmann::ordered_json& js)
 void toJson(const Image& image, nlohmann::ordered_json& js, bool includeBytes)
 {
     js[constants::WND_IMG_NAME] = image.name;
-    js[constants::WND_IMG_BYTES] = includeBytes ? image.bytes : std::string{};
+    js[constants::WND_IMG_BYTES] = includeBytes ? image.bytes : std::string {};
     js[constants::WND_IMG_ENCODED] = image.encoded;
 }
 

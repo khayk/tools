@@ -13,11 +13,11 @@ namespace km::defaults {
 inline constexpr uint16_t SERVER_PORT = 51'097;
 
 // How often the agent samples activity (and the server's matching cadence).
-inline constexpr std::chrono::milliseconds ACTIVITY_CHECK_INTERVAL {2'000};
+inline constexpr std::chrono::milliseconds ACTIVITY_CHECK_INTERVAL {2000};
 
 // Extra slack added to ACTIVITY_CHECK_INTERVAL to form the server's peer-drop
 // timeout, so a single missed sample does not sever the connection.
-inline constexpr std::chrono::milliseconds PEER_DROP_GRACE {2'000};
+inline constexpr std::chrono::milliseconds PEER_DROP_GRACE {2000};
 
 // Minimum gap between agent screenshots.
 inline constexpr std::chrono::milliseconds SNAPSHOT_INTERVAL {10'000};

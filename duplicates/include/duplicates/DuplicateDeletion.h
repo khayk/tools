@@ -71,9 +71,9 @@ public:
      * @param state Mutable path lists for the session
      */
     DeletionContext(const IDeletionStrategy& strategy,
-                   Progress& progress,
-                   StreamIO& io,
-                   DeletionState& state);
+                    Progress& progress,
+                    StreamIO& io,
+                    DeletionState& state);
 
     const IDeletionStrategy& strategy() const noexcept;
     Progress& progress() noexcept;

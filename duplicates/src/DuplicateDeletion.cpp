@@ -445,9 +445,9 @@ Flow deleteInteractively(PathsVec& files,
 
 
 DeletionContext::DeletionContext(const IDeletionStrategy& strategy,
-                               Progress& progress,
-                               StreamIO& io,
-                               DeletionState& state)
+                                 Progress& progress,
+                                 StreamIO& io,
+                                 DeletionState& state)
     : strategy_ {strategy}
     , progress_ {progress}
     , io_ {io}

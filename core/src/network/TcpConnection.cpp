@@ -149,8 +149,6 @@ void Connection::handleTimeout(const ErrorCode& ec)
 {
     if (!ec)
     {
-
-
         timeoutCb_(ec);
     }
 }

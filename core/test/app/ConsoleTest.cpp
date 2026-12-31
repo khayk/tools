@@ -45,7 +45,9 @@ TEST(ConsoleTests, DestructorLogsMessage)
     EXPECT_CALL(*runnable, shutdown()).Times(1);
 
     LogCaptureSt cap;
-    { Console console(runnable); }
+    {
+        Console console(runnable);
+    }
     EXPECT_TRUE(cap.contains("closed"));
 }
 
@@ -65,7 +67,9 @@ TEST(ConsoleTests, AfterDestructionNewInstanceCanBeCreated)
     EXPECT_CALL(*runnable, shutdown()).Times(2);
 
     MuteLogger mute;
-    { Console first(runnable); }
+    {
+        Console first(runnable);
+    }
     EXPECT_NO_THROW({ Console second(runnable); });
 }
 
