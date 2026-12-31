@@ -591,7 +591,8 @@ TEST_F(DuplicateDeletionTest, EditKeepFromList_DeletePath)
     EXPECT_CALL(strategy, remove(testing::_)).Times(0);
     ctx.keepFromPaths().add(fs::path("keep_dir"));
 
-    // k=edit keep list, d=delete from list, 1=remove first, b=back from edit-menu, q=quit
+    // k=edit keep list, d=delete from list, 1=remove first, b=back from edit-menu,
+    // q=quit
     in.str("k\nd\n1\nb\nq\n");
     deleteInteractively(files, ctx);
 
@@ -665,11 +666,14 @@ TEST_F(DuplicateDeletionTest, DeleteDuplicates_DeletedFileIsNotOfferedAfterEdit)
 
 TEST_F(DuplicateDeletionTest, OpenDirectories_CallsOpenerForUniqueParents)
 {
-    // Three files, two of which share parent "a" — expect opener called for "a" and "b"
+    // Three files, two of which share parent "a" — expect opener called for "a" and
+    // "b"
     PathsVec files {"a/f1.txt", "a/f2.txt", "b/f3.txt"};
     PathsVec opened;
 
-    ctx.setDirOpener([&](const fs::path& dir) { opened.push_back(dir); });
+    ctx.setDirOpener([&](const fs::path& dir) {
+        opened.push_back(dir);
+    });
     EXPECT_CALL(strategy, remove(testing::_)).Times(0);
 
     in.str("o\nq\n");
@@ -734,9 +738,8 @@ TEST_F(DuplicateDeletionTest, DeleteDuplicates_IgnoreMovesToNextGroup)
     MuteLogger mute;
     MockDuplicateGroups groups;
 
-    std::vector<PathsVec> groupVec = {
-        {fs::path("a/x.bin"), fs::path("b/y.bin")},
-        {fs::path("a/p.bin"), fs::path("b/q.bin")}};
+    std::vector<PathsVec> groupVec = {{fs::path("a/x.bin"), fs::path("b/y.bin")},
+                                      {fs::path("a/p.bin"), fs::path("b/q.bin")}};
 
     EXPECT_CALL(groups, numGroups()).Times(1);
     EXPECT_CALL(groups, enumGroups(testing::_))

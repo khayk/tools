@@ -11,9 +11,9 @@
 
 using namespace km;
 using namespace std::chrono_literals;
+using core::utl::MuteLogger;
 using testing::_;
 using testing::Return;
-using core::utl::MuteLogger;
 
 namespace {
 
@@ -243,20 +243,18 @@ TEST(FileSystemRepositoryTest, RejectsSnapshotPathTraversal)
     // An agent is not trusted to pick where its snapshot lands. Names that try
     // to escape the snapshots directory must be rejected, and nothing may be
     // written outside reportsDir.
-    const std::array<std::string, 5> evilNames = {
-        "../escape.jpg",
-        "../../escape.jpg",
-        "sub/escape.jpg",
-        "/tmp/escape.jpg",
-        ".."};
+    const std::array<std::string, 5> evilNames = {"../escape.jpg",
+                                                  "../../escape.jpg",
+                                                  "sub/escape.jpg",
+                                                  "/tmp/escape.jpg",
+                                                  ".."};
 
     for (const auto& name : evilNames)
     {
-        const Entry entry = sampleEntry("john",
-                                        sampleProcInfo(),
-                                        sampleWndInfo("title",
-                                                      sampleRect(),
-                                                      sampleImage(name, "payload")));
+        const Entry entry = sampleEntry(
+            "john",
+            sampleProcInfo(),
+            sampleWndInfo("title", sampleRect(), sampleImage(name, "payload")));
         EXPECT_THROW(repo.add(entry), std::exception) << "name: " << name;
     }
 
@@ -269,10 +267,10 @@ TEST(FileSystemRepositoryTest, AcceptsPlainSnapshotName)
     file::TempDir reportsDir("kdmn-tst");
     FileSystemRepository repo(reportsDir.path());
 
-    const Entry entry =
-        sampleEntry("john",
-                    sampleProcInfo(),
-                    sampleWndInfo("title", sampleRect(), sampleImage("ok.jpg", "payload")));
+    const Entry entry = sampleEntry(
+        "john",
+        sampleProcInfo(),
+        sampleWndInfo("title", sampleRect(), sampleImage("ok.jpg", "payload")));
 
     EXPECT_NO_THROW(repo.add(entry));
 }
