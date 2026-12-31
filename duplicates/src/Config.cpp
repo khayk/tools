@@ -319,6 +319,16 @@ void Config::setRemoveEmptyDirs(bool value)
     removeEmptyDirs_ = value;
 }
 
+bool Config::rulesOnly() const noexcept
+{
+    return rulesOnly_;
+}
+
+void Config::setRulesOnly(bool value)
+{
+    rulesOnly_ = value;
+}
+
 // --------------------------------------------------------------------------------------
 //                                 HELPER FUNCTIONS
 // --------------------------------------------------------------------------------------
@@ -333,6 +343,7 @@ void applyDefaults(Config& cfg)
     cfg.setDupFilesPath("duplicates.txt");
     cfg.setDryRun(false);
     cfg.setRemoveEmptyDirs(false);
+    cfg.setRulesOnly(false);
 
     // These belong to a program, deleting a file inside can break it
     cfg.setExclusionPatterns({
@@ -376,6 +387,7 @@ void logConfig(const Config& cfg)
     spdlog::trace(pattern, "Max file size bytes", cfg.maxFileSizeBytes());
     spdlog::trace(pattern, "Threads (0 - all CPUs)", cfg.threads());
     spdlog::trace(pattern, "Dry run", cfg.dryRun());
+    spdlog::trace(pattern, "Rules only", cfg.rulesOnly());
 }
 
 void validateDirs(const Config& cfg)

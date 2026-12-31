@@ -160,6 +160,7 @@ int main(int argc, const char* argv[])
 
         StreamIO io(std::cout, std::cin, !redirected);
         DeletionContext ctx {*strategy, progress, io, state};
+        ctx.setRulesOnly(cfg.rulesOnly());
 
         deleteDuplicates(detector, ctx);
 

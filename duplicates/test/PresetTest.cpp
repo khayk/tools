@@ -83,13 +83,16 @@ TEST_F(PresetTest, SavedSettingsAreLoaded)
     EXPECT_TRUE(loaded.removeEmptyDirs());
 }
 
-TEST_F(PresetTest, DryRunIsNotSaved)
+TEST_F(PresetTest, RunModesAreNotSaved)
 {
     cfg.setDryRun(true);
+    cfg.setRulesOnly(true);
     savePreset(preset, cfg);
 
     EXPECT_FALSE(read(preset).contains("dry_run"));
     EXPECT_FALSE(reload().dryRun());
+    EXPECT_FALSE(read(preset).contains("rules_only"));
+    EXPECT_FALSE(reload().rulesOnly());
 }
 
 TEST_F(PresetTest, MissingSettingsHaveDefaults)

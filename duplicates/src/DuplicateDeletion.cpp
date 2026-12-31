@@ -389,6 +389,11 @@ Flow deleteInteractively(PathsVec& files,
         return Flow::Done;
     }
 
+    if (ctx.rulesOnly())
+    {
+        return Flow::Skipped;
+    }
+
     Menu menu("Which one do you want to keep?", details + describePaths(files));
 
     menuOption(menu, files.size(), [&](UserIO& io) {
@@ -491,12 +496,23 @@ const DirOpener& DeletionContext::dirOpener() const noexcept
     return openDir_;
 }
 
+void DeletionContext::setRulesOnly(bool value) noexcept
+{
+    rulesOnly_ = value;
+}
+
+bool DeletionContext::rulesOnly() const noexcept
+{
+    return rulesOnly_;
+}
+
 class GroupProcessor
 {
     DeletionContext& ctx_;
     bool sensitiveToExternalEvents_ = false;
     PathsVec autoDelete_;
     PathsVec selective_;
+    size_t numSkipped_ = 0;
 
 public:
     GroupProcessor(DeletionContext& ctx)
@@ -537,7 +553,17 @@ public:
             flow = handleReview(group, groupIdx, totalGroups);
         }
 
+        if (flow == Flow::Skipped)
+        {
+            ++numSkipped_;
+        }
+
         return flow != Flow::Quit;
+    }
+
+    size_t numSkipped() const noexcept
+    {
+        return numSkipped_;
     }
 
 private:
@@ -609,6 +635,12 @@ void deleteDuplicates(const IDuplicateGroups& duplicates, DeletionContext& ctx)
     ctx.progress().finish([&](auto& os) {
         os << "Finished at group " << i << " of " << total;
     });
+
+    if (ctx.rulesOnly())
+    {
+        spdlog::info("Groups skipped, not resolved by the rules: {}",
+                     processor.numSkipped());
+    }
 }
 
 void removeEmptyDirs(const IDuplicateGroups& duplicates,

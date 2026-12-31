@@ -131,6 +131,15 @@ TEST_F(SilentConfig, RemoveEmptyDirsOption)
     EXPECT_FALSE(cfg.removeEmptyDirs());
 }
 
+TEST_F(SilentConfig, RulesOnlyOption)
+{
+    populateConfig(parse({"duplicates"}), cfg);
+    EXPECT_FALSE(cfg.rulesOnly());
+
+    populateConfig(parse({"duplicates", "--rules-only"}), cfg);
+    EXPECT_TRUE(cfg.rulesOnly());
+}
+
 TEST_F(SilentConfig, DryRunDefaultsToRealDeletionWithoutFlag)
 {
     // Without an explicit --dry-run, the authoritative default (false) must hold.

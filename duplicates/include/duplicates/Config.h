@@ -90,6 +90,12 @@ public:
     bool removeEmptyDirs() const noexcept;
     void setRemoveEmptyDirs(bool value);
 
+    /**
+     * @brief Whether to skip what the rules don't resolve instead of asking the user
+     */
+    bool rulesOnly() const noexcept;
+    void setRulesOnly(bool value);
+
 private:
     std::vector<fs::path> scanDirs_;
     std::vector<fs::path> dirsToKeepFrom_;
@@ -111,6 +117,7 @@ private:
     bool skipDetection_ {false};
     bool dryRun_ {false};
     bool removeEmptyDirs_ {false};
+    bool rulesOnly_ {false};
 };
 
 void logConfig(const Config& cfg);

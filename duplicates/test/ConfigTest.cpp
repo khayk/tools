@@ -192,6 +192,7 @@ TEST(ConfigTest, ApplyDefaultsSetsExpectedValues)
     EXPECT_TRUE(cfg.presetPath().empty());
     EXPECT_FALSE(cfg.dryRun());
     EXPECT_FALSE(cfg.removeEmptyDirs());
+    EXPECT_FALSE(cfg.rulesOnly());
 }
 
 // ─── missing path setters / getters ──────────────────────────────────────────

@@ -56,4 +56,5 @@
     - 1 is chosen, a test ensures that the help shows the default in effect
 24. [x] README says that all.txt and duplicates.txt are in the cache directory, but they are in the config directory (`dataDir_` in `Config.cpp`), on macOS it is `~/Library/Preferences/duplicates`. The logs and the runs are there too. Decide where each of them belongs
     - All of them are in the data directory, on macOS it is `~/Library/Application Support/duplicates`. The cache can be emptied by the system, which would break `--restore`
-25. [ ] I guess we will be nice to have a mode, where it performs deletion of files which can be deleted based on the rules alone, i.e. doesn't need a human intervention
+25. [x] I guess it will be nice to have a mode, where it performs deletion of files which can be deleted based on the rules alone, i.e. doesn't need a human intervention
+    - `--rules-only`, off by default. The groups that need a decision are skipped, and their number is shown at the end

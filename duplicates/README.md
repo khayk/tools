@@ -7,7 +7,7 @@ Command-line tool that scans directories for duplicate files, identified by SHA-
 1. Scans all specified directories recursively and builds a file list.
 2. Groups files with identical SHA-256 hashes.
 3. For each duplicate group, decides what to delete based on configured keep/delete path rules.
-4. If no automatic rule applies, prompts interactively.
+4. If no automatic rule applies, prompts interactively, or skips the group with `--rules-only`.
 
 ```mermaid
 flowchart TD
@@ -69,6 +69,7 @@ What is saved, and when:
 - **Rules changed in the menu** (keep, delete and ignore) are saved in the preset right
   away, even during a dry run. So you can try the rules until they do what you want.
 - **`--dry-run`** is never saved. A command without it deletes files for real.
+- **`--rules-only`** is never saved either. A command without it asks when in doubt.
 - Without a preset, nothing is remembered when the tool exits.
 
 Each setting in the file has a comment that explains it. To see all of them with their
@@ -101,6 +102,7 @@ duplicates [options]
 | `--keep-path <path>` | — | Prefer keeping files from this path (repeatable) |
 | `--delete-path <path>` | — | Auto-delete duplicates from this path (repeatable) |
 | `--remove-empty-dirs` | `false` | Remove the directories left empty by the deletion, see [Empty directories](#empty-directories) |
+| `--rules-only` | `false` | Never ask, skip the duplicates that the rules don't resolve |
 | `--min-size <bytes>` | `1` | Ignore files smaller than this |
 | `--max-size <bytes>` | `10737418240` | Ignore files larger than this |
 | `--threads <n>` | `0` | Number of threads hashing the files, up to the number of CPUs; `0` uses all |
@@ -125,6 +127,9 @@ duplicates --scan-dir ~/Photos --scan-dir ~/Backup
 # Dry run with a preset
 duplicates --preset photos.toml --dry-run
 
+# Delete what the rules resolve without asking, e.g. in a scheduled job
+duplicates --preset photos.toml --rules-only
+
 # Everything via command line, prefer keeping files from ~/Photos
 duplicates \
   --scan-dir ~/Photos \
@@ -146,6 +151,9 @@ duplicates \
   same extension, and differ only by `(1)`, `copy` or `_copy` at the end of the name.
 - Otherwise, the tool prompts for each group. For example, files with the same name in
   different directories are never resolved by their names.
+- With `--rules-only`, the tool never prompts. It applies the rules above, skips the groups
+  that still have more than one file to choose from, and shows their number at the end. Run
+  it again without the flag to resolve them.
 - `--dry-run` logs what *would* be deleted without deleting anything.
 - At the prompt, type the number of the file to keep or the letter of an action, then
   press Enter. The directory the files have in common is displayed only once, above them.
@@ -162,12 +170,14 @@ flowchart TD
     allDel -- no --> auto["Delete the files only<br/>in delete paths"] --> more{"More than one<br/>file left?"}
     more -- no --> done(["Next group"])
     more -- yes --> both{"Is any file in both a keep<br/>and a delete path?"}
-    both -- yes --> ask
+    both -- yes --> rulesOnly
     both -- no --> keep{"Is exactly one file<br/>in a keep path?"}
     keep -- yes --> keepOne["Keep it, delete the rest"] --> done
     keep -- no --> names{"Are the others clearly copies?<br/>same directory, name (1), name_copy"}
     names -- yes --> keepShort["Keep the original,<br/>delete the copies"] --> done
-    names -- no --> ask{"Ask the user"}
+    names -- no --> rulesOnly{"Is --rules-only given?"}
+    rulesOnly -- yes --> skip["Skip the group"] --> done
+    rulesOnly -- no --> ask{"Ask the user"}
     ask -- "pick a number" --> keepPick["Keep that file,<br/>delete the rest"] --> done
     ask -- "edit the keep<br/>or delete list" --> ignored
     ask -- ignore --> ign["Add the files to<br/>the ignore rules"] --> done

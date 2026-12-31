@@ -214,6 +214,9 @@ void defineOptions(cxxopts::Options& opts)
         ("remove-empty-dirs", "Remove the directories left empty by the deletion",
             cxxopts::value<bool>())
 
+        ("rules-only", "Never ask, skip the duplicates that the rules don't resolve",
+            cxxopts::value<bool>())
+
         ("min-size", "Ignore files smaller than this (bytes)",
             cxxopts::value<uint64_t>()->default_value("1"))
 
@@ -345,6 +348,11 @@ void populateConfig(const cxxopts::ParseResult& opts, Config& cfg)
     if (opts.contains("remove-empty-dirs"))
     {
         cfg.setRemoveEmptyDirs(opts["remove-empty-dirs"].as<bool>());
+    }
+
+    if (opts.contains("rules-only"))
+    {
+        cfg.setRulesOnly(opts["rules-only"].as<bool>());
     }
 
     if (opts.contains("clear-exclusions"))

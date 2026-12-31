@@ -16,7 +16,7 @@ void loadPreset(const fs::path& file, Config& cfg);
 /**
  * @brief Save the configuration as a preset
  *
- * Dry run and the output files are not part of a preset.
+ * Dry run, rules only and the output files are not part of a preset.
  */
 void savePreset(const fs::path& file, const Config& cfg);
 

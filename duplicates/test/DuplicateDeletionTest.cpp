@@ -756,6 +756,41 @@ TEST_F(DuplicateDeletionTest, DeleteDuplicates_IgnoreMovesToNextGroup)
     EXPECT_TRUE(ctx.ignoredPaths().contains(fs::path("b/y.bin")));
 }
 
+TEST_F(DuplicateDeletionTest, DeleteDuplicates_RulesOnlyNeverAsks)
+{
+    LogCaptureSt log;
+    const MockDuplicateGroups groups;
+
+    ctx.setRulesOnly(true);
+    ctx.keepFromPaths().add(fs::path {"keep"});
+    ctx.keepFromPaths().add(fs::path {"both"});
+    ctx.deleteFromPaths().add(fs::path {"old"});
+    ctx.deleteFromPaths().add(fs::path {"both"});
+
+    const std::vector<PathsVec> groupVec {
+        {"a/1", "b/1"},          // no rule for them
+        {"both/2", "a/2"},       // the rules contradict each other
+        {"old/3", "old/b/3"},    // deleting both would lose the content
+        {"old/4", "a/4", "b/4"}, // the rules resolve only a part of it
+        {"keep/5", "a/5"},
+        {"a/6.txt", "a/6 (1).txt"}};
+
+    EXPECT_CALL(groups, numGroups()).Times(1);
+    EXPECT_CALL(groups, enumGroups(testing::_))
+        .WillOnce([&groupVec](const DupGroupCallback& cb) {
+            emulateDupGroups(groupVec, cb);
+        });
+
+    EXPECT_CALL(strategy, remove(fs::path("old/4"))).Times(1);
+    EXPECT_CALL(strategy, remove(fs::path("a/5"))).Times(1);
+    EXPECT_CALL(strategy, remove(fs::path("a/6 (1).txt"))).Times(1);
+
+    deleteDuplicates(groups, ctx);
+
+    EXPECT_TRUE(out.str().empty());
+    EXPECT_TRUE(log.contains("Groups skipped, not resolved by the rules: 4"));
+}
+
 class RemoveEmptyDirsTest : public DuplicateDeletionTest
 {
 protected:

@@ -59,6 +59,7 @@ class DeletionContext
     StreamIO& io_;
     DeletionState& state_;
     DirOpener openDir_;
+    bool rulesOnly_ {false};
 
 public:
     /**
@@ -83,12 +84,19 @@ public:
 
     void setDirOpener(DirOpener fn) noexcept;
     const DirOpener& dirOpener() const noexcept;
+
+    /**
+     * @brief Skip what the rules don't resolve instead of asking the user
+     */
+    void setRulesOnly(bool value) noexcept;
+    bool rulesOnly() const noexcept;
 };
 
 enum class Flow : uint8_t
 {
     Retry,
     Done,
+    Skipped,
     Quit
 };
 
@@ -102,6 +110,7 @@ enum class Flow : uint8_t
  *
  * @return Done if the operation was successful,
            Retry if the user edited a list, so the group has to be processed again
+           Skipped if the rules don't resolve the group and the user must not be asked
            Quit if the user selected quit
  */
 Flow deleteInteractively(PathsVec& files,
