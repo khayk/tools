@@ -1,4 +1,5 @@
 #include <duplicates/StagePrinter.h>
+#include <duplicates/Ansi.h>
 #include <core/utils/Str.h>
 
 #include <array>
@@ -10,16 +11,10 @@ using core::str::humanizeBytes;
 using core::str::humanizeDuration;
 
 namespace tools::dups {
-namespace {
 
-// ANSI escape codes
-constexpr auto RESET = "\x1b[0m"sv;
-constexpr auto BOLD = "\x1b[1m"sv;
-constexpr auto DIM = "\x1b[2m"sv;
-constexpr auto GREEN = "\x1b[32m"sv;
-constexpr auto CYAN = "\x1b[36m"sv;
-constexpr auto HIDE_CURSOR = "\x1b[?25l"sv; // Otherwise it covers the spinner
-constexpr auto SHOW_CURSOR = "\x1b[?25h"sv;
+using namespace ansi;
+
+namespace {
 
 struct StageNames
 {
@@ -105,8 +100,9 @@ void printStage(const StageInfo& info,
                 std::chrono::milliseconds elapsed,
                 std::ostream& os)
 {
-    os << HIDE_CURSOR << CYAN << spinner(elapsed) << RESET << ' '
-       << stageNames(info.stage).active << "  ";
+    // Otherwise the cursor covers the spinner
+    os << HIDE_CURSOR;
+    os << cyan(spinner(elapsed)) << ' ' << stageNames(info.stage).active << "  ";
 
     // The total is not known while scanning
     if (info.totalFiles == 0)

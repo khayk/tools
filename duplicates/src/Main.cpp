@@ -1,3 +1,4 @@
+#include <duplicates/Ansi.h>
 #include <duplicates/DuplicateDetector.h>
 #include <duplicates/DuplicateDeletion.h>
 #include <duplicates/DuplicateOperation.h>
@@ -50,7 +51,7 @@ std::unique_ptr<IDeletionStrategy> createDeletionStrategy(const Config& cfg)
 
 void showCursor()
 {
-    std::cout << "\x1b[?25h" << std::flush;
+    std::cout << ansi::SHOW_CURSOR << std::flush;
 }
 
 // The cursor is hidden while a stage is displayed, don't leave the terminal without it

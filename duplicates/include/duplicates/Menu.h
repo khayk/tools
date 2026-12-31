@@ -85,9 +85,14 @@ class StreamIO : public UserIO
     bool isTerminal_;
 
 public:
-    /// A terminal gets colors, and is cleared after each answer
+    /// A terminal gets colors
     StreamIO(std::ostream& out, std::istream& in, bool isTerminal = false);
     std::ostream& out();
+
+    /**
+     * @brief Prints the title inside a line, which separates it from the output above
+     */
+    void printTitle(std::string_view title);
 
 protected:
     void printOptions(const Menu& m, bool isChild) override;

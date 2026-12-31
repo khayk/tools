@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <duplicates/Ansi.h>
 #include <duplicates/StagePrinter.h>
 
+#include <format>
 #include <regex>
 #include <sstream>
 #include <string>
@@ -98,7 +100,8 @@ TEST(StagePrinterTest, BarIsColoredUpToThePercent)
     printStage({.stage = Stage::Prepare, .files = 1, .totalFiles = 10}, 0ms, oss);
 
     // Two cells of 20 are filled
-    EXPECT_TRUE(oss.str().contains("\x1b[32m━━\x1b[0m\x1b[2m━"));
+    EXPECT_TRUE(oss.str().contains(
+        std::format("{}━━{}{}━", ansi::GREEN, ansi::RESET, ansi::DIM)));
 }
 
 } // namespace tools::dups

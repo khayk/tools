@@ -1,6 +1,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <duplicates/Ansi.h>
 #include <duplicates/Menu.h>
 
 using ::testing::_;
@@ -181,7 +182,7 @@ TEST(MenuTest, RangeAcceptsOnlyNumbers)
     }
 }
 
-TEST(MenuTest, TerminalGetsColorsAndIsClearedAfterTheAnswer)
+TEST(MenuTest, TerminalGetsColors)
 {
     std::istringstream iss("q\n");
     std::ostringstream oss;
@@ -190,13 +191,22 @@ TEST(MenuTest, TerminalGetsColorsAndIsClearedAfterTheAnswer)
 
     io.run(m, false);
 
-    EXPECT_EQ(oss.str(),
-              "\r\x1b[K\n"
-              "\x1b[1mWhich one?\x1b[0m\n\n"
-              "\x1b[2mDetails\x1b[0m\n\n"
-              "  \x1b[36m(1)\x1b[0m  first (2)\n\n"
-              "  \x1b[36m(q)\x1b[0m  Quit\n\n"
-              "Choice: \x1b[H\x1b[J");
+    std::string line;
+    for (int i = 0; i < 46; ++i)
+    {
+        line += "─";
+    }
+
+    std::ostringstream expected;
+    expected << '\r' << ansi::ERASE_TO_LINE_END << '\n'
+             << ansi::dim("──") << ' ' << ansi::bold("Which one?") << ' '
+             << ansi::dim(line) << "\n\n"
+             << ansi::dim("Details") << "\n\n"
+             << "  " << ansi::cyan("(1)") << "  first (2)\n\n"
+             << "  " << ansi::cyan("(q)") << "  Quit\n\n"
+             << "Choice: ";
+
+    EXPECT_EQ(oss.str(), expected.str());
 }
 
 } // namespace tools::dups

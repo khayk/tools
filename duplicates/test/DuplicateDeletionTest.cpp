@@ -480,6 +480,7 @@ TEST_F(DuplicateDeletionTest, ViewPaths_EmptyLists)
     in.str("v\nq\n");
     EXPECT_EQ(deleteInteractively(files, ctx), Flow::Quit);
 
+    EXPECT_TRUE(out.str().contains("── View keep/delete lists ──"));
     EXPECT_TRUE(out.str().contains("Path list is empty"));
 }
 

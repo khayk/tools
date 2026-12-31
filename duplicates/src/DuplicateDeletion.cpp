@@ -71,7 +71,7 @@ bool isCopyOf(const fs::path& original, const fs::path& file)
 template <typename Paths>
 void displayPaths(const std::string_view desc, const Paths& paths, std::ostream& out)
 {
-    out << desc << '\n';
+    out << '\n' << desc << '\n';
     size_t i = 0;
     for (const auto& path : paths.paths())
     {
@@ -396,6 +396,7 @@ Flow deleteInteractively(PathsVec& files,
     });
 
     menuOption(menu, "View keep/delete lists", 'v', [&](UserIO&) {
+        ctx.io().printTitle("View keep/delete lists");
         displayPaths("Keep from paths:", ctx.keepFromPaths(), ctx.io().out());
         displayPaths("Delete from paths:", ctx.deleteFromPaths(), ctx.io().out());
         return Navigation::Continue;

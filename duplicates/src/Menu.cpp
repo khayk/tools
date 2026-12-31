@@ -1,4 +1,5 @@
 #include <core/utils/Number.h>
+#include <duplicates/Ansi.h>
 #include <duplicates/Menu.h>
 #include <format>
 #include <ostream>
@@ -133,9 +134,33 @@ std::ostream& StreamIO::out()
     return out_;
 }
 
+void StreamIO::printTitle(std::string_view title)
+{
+    const size_t width = 56;
+    std::string line;
+
+    for (size_t i = title.size(); i < width; ++i)
+    {
+        line += "─";
+    }
+
+    if (isTerminal_)
+    {
+        // The cursor may be on an unfinished progress line
+        out_ << '\r' << ansi::ERASE_TO_LINE_END;
+        out_ << std::format("\n{} {} {}\n",
+                            ansi::dim("──"),
+                            ansi::bold(title),
+                            ansi::dim(line));
+    }
+    else
+    {
+        out_ << std::format("\n── {} {}\n", title, line);
+    }
+}
+
 void StreamIO::printOptions(const Menu& m, bool isChild)
 {
-    std::string title = m.getTitle();
     std::string text = m.getText().empty() ? "\n" : "\n" + m.getText() + "\n";
 
     for (const auto& child : m.children())
@@ -159,13 +184,12 @@ void StreamIO::printOptions(const Menu& m, bool isChild)
         static const std::regex key(R"((\n *)(\(\w+\)))");
         static const std::regex details(R"(\n([^ \n].*))");
 
-        title = std::format("\x1b[1m{}\x1b[0m", title);                 // bold
-        text = std::regex_replace(text, key, "$1\x1b[36m$2\x1b[0m");    // cyan
-        text = std::regex_replace(text, details, "\n\x1b[2m$1\x1b[0m"); // dim
-        out_ << "\r\x1b[K"; // The cursor may be on an unfinished progress line
+        text = std::regex_replace(text, key, "$1" + ansi::cyan("$2"));
+        text = std::regex_replace(text, details, "\n" + ansi::dim("$1"));
     }
 
-    out_ << std::format("\n{}\n{}\n", title, text);
+    printTitle(m.getTitle());
+    out_ << text << '\n';
 }
 
 void StreamIO::invalidInput()
@@ -181,13 +205,6 @@ std::string StreamIO::prompt()
     {
         out_ << "Choice: ";
         std::getline(in_, input);
-    }
-
-    // Clear after the answer, not before the question. This way whatever is printed in
-    // between, such as an error, stays visible above the next question.
-    if (isTerminal_)
-    {
-        out_ << "\x1b[H\x1b[J";
     }
 
     return input;

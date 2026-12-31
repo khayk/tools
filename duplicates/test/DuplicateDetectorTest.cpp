@@ -1,6 +1,7 @@
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
 
+#include <duplicates/Ansi.h>
 #include <duplicates/DuplicateDetector.h>
 #include <duplicates/Utils.h>
 #include <core/utils/File.h>
@@ -393,10 +394,14 @@ TEST(DuplicateDetectorTest, Progress)
 
     EXPECT_EQ(totalCalls, 3);
     // Each line is cut to the terminal width and erases the rest of the previous one
-    EXPECT_EQ(oss.str(),
-              "\x1b[?7lTest progress 1\x1b[?7h\x1b[K\r"
-              "\x1b[?7lTest progress 2\x1b[?7h\x1b[K\r"
-              "\x1b[?7lTest progress 3\x1b[?7h\x1b[K\r");
+    const auto line = [](int i) {
+        return std::format("{}Test progress {}{}{}\r",
+                           ansi::WRAP_OFF,
+                           i,
+                           ansi::WRAP_ON,
+                           ansi::ERASE_TO_LINE_END);
+    };
+    EXPECT_EQ(oss.str(), line(1) + line(2) + line(3));
 
     progress.setFrequency(std::chrono::milliseconds(100));
     oss.str("");
@@ -413,7 +418,7 @@ TEST(DuplicateDetectorTest, Progress)
     progress.finish([](std::ostream& os) {
         os << "Done";
     });
-    EXPECT_EQ(oss.str(), "Done\x1b[K\n");
+    EXPECT_EQ(oss.str(), std::format("Done{}\n", ansi::ERASE_TO_LINE_END));
 }
 
 TEST(DuplicateDetectorTest, EachStageReportsAllTheWork)
